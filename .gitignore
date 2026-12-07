@@ -50,3 +50,6 @@ desktop.ini
 *.out
 *.bbl
 *.blg
+
+# Dökümantasyon
+.docs/gorev_dagilimi.pdf
