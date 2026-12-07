@@ -204,8 +204,8 @@ Amaç: makalenin Giriş + İlgili Çalışmalar bölümü, yöntem seçimlerinin
 - **Çıktı:** makalenin "Veri Seti" alt bölümü + EDA figürleri
 
 ### Faz 2 — Ortak altyapı
-- [ ] Dataset sınıfı, fold yükleyici (dış + iç, hasta gruplu), metrikler, sonuç toplama, testler
-- [ ] Ortak arayüz: her aşama `data/processed/` altına belirli formatta çıktı yazar (maskeler PNG, öznitelikler parquet, tahminler CSV)
+- [x] Dataset sınıfı, fold yükleyici (dış + iç, hasta gruplu), metrikler, sonuç toplama, testler
+- [x] Ortak arayüz: her aşama `data/processed/` altına belirli formatta çıktı yazar (maskeler PNG, öznitelikler parquet, tahminler CSV)
 
 ### Faz 3 — Ön-işlem
 - [ ] Filtreler + kontrast + ROI kırpma modülü (`src/busbra/preprocessing/`)
