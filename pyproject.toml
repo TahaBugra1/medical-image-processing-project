@@ -13,3 +13,4 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]   # tests import scripts/ (plain `pytest` does not add the repo root)

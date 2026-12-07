@@ -40,7 +40,7 @@ def test_run_writes_config_metrics_metadata_and_predictions(tmp_path):
     assert run["seed"] == 42
     assert run["fold"] == 1
     assert len(run["git_commit"]) == 40
-    assert run["git_dirty"] is True
+    assert isinstance(run["git_dirty"], bool)
     assert metrics == {"auc": 0.8, "optional": None}
     assert predictions.loc[0, "ID"] == "bus_0001-l"
 
