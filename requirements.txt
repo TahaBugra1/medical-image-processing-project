@@ -1,0 +1,21 @@
+# PyTorch ayrı kurulur (CUDA sürümü için):
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124
+segmentation-models-pytorch>=0.3.4
+timm>=1.0
+albumentations>=1.4
+opencv-python>=4.9
+scikit-image>=0.22
+scikit-learn>=1.4
+numpy
+pandas
+scipy
+matplotlib
+seaborn
+pyyaml
+tqdm
+tensorboard
+grad-cam>=1.5
+medpy
+gradio>=4.0
+jupyter
+pytest

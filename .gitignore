@@ -1,0 +1,37 @@
+# Veri ve çıktılar (büyük / lisanslı)
+data/raw/*
+data/processed/*
+outputs/*
+!**/.gitkeep
+*.pt
+*.pth
+*.ckpt
+runs/
+lightning_logs/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# IDE / OS
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Claude yerel ayarları
+.claude/settings.local.json
+
+# LaTeX ara dosyaları
+*.aux
+*.log
+*.synctex.gz
+*.out
+*.bbl
+*.blg

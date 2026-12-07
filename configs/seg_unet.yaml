@@ -1,0 +1,31 @@
+# Örnek segmentasyon deneyi (S1). Değerler PLAN.md §3.4'e göre başlangıç noktasıdır.
+experiment: seg_unet_r34
+task: segmentation          # segmentation | classification | multitask
+seed: 42
+data:
+  root: data/raw/BUSBRA     # OneDrive dışına taşınırsa burayı değiştir
+  folds_file: 5-fold-cv.csv # Faz 1'de gerçek dosya adıyla doğrulanacak
+  val_fraction: 0.15        # eğitim foldlarından hasta düzeyinde
+  image_size: 256
+  preprocessing: none       # none | clahe | srad | stack3
+model:
+  arch: Unet
+  encoder: resnet34
+  encoder_weights: imagenet
+loss:
+  name: dice_bce
+train:
+  epochs: 100
+  batch_size: 16
+  lr_encoder: 1.0e-4
+  lr_decoder: 1.0e-3
+  weight_decay: 1.0e-4
+  scheduler: cosine
+  warmup_epochs: 3
+  early_stopping_patience: 15
+  amp: true
+  num_workers: 4
+eval:
+  threshold: 0.5
+  keep_largest_component: true
+  tta_hflip: false
