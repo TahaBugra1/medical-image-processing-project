@@ -6,8 +6,19 @@ outputs/*
 *.pt
 *.pth
 *.ckpt
+*.zip
 runs/
 lightning_logs/
+mlruns/
+wandb/
+
+# Gradio demo çıktıları
+.gradio/
+flagged/
+
+# Gizli bilgiler
+.env
+.env.*
 
 # Python
 __pycache__/
@@ -16,6 +27,8 @@ __pycache__/
 .venv/
 venv/
 .pytest_cache/
+.ruff_cache/
+.mypy_cache/
 .ipynb_checkpoints/
 
 # IDE / OS
@@ -24,6 +37,8 @@ venv/
 Thumbs.db
 desktop.ini
 .DS_Store
+# Word/Excel/PowerPoint açıkken oluşan kilit dosyaları
+~$*
 
 # Claude yerel ayarları
 .claude/settings.local.json

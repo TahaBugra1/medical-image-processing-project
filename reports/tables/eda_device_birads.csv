@@ -1,0 +1,9 @@
+,,benign,malignant
+Cihaz,GE Logiq 5 @10-12MHz,566,243
+Cihaz,GE Logiq 7 @10-14MHz,617,285
+Cihaz,Toshiba Aplio 300 @12-14 MHz,71,68
+Cihaz,U-Systems @10-14MHz,14,11
+BI-RADS,BI-RADS 2,552,10
+BI-RADS,BI-RADS 3,432,31
+BI-RADS,BI-RADS 4,280,413
+BI-RADS,BI-RADS 5,4,153

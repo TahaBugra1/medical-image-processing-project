@@ -3,7 +3,7 @@ experiment: seg_unet_r34
 task: segmentation          # segmentation | classification | multitask
 seed: 42
 data:
-  root: data/raw/BUSBRA     # OneDrive dışına taşınırsa burayı değiştir
+  root: C:/data/BUSBRA/BUSBRA  # OneDrive dışında (PLAN.md §2)
   folds_file: 5-fold-cv.csv # Faz 1'de gerçek dosya adıyla doğrulanacak
   val_fraction: 0.15        # eğitim foldlarından hasta düzeyinde
   image_size: 256

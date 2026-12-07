@@ -8,7 +8,7 @@ Medikal Görüntü İşleme dersi projesi. Veri seti: [BUS-BRA (Zenodo)](https:/
 ## Kurulum
 
 ```powershell
-python -m venv .venv
+py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124
 pip install -r requirements.txt

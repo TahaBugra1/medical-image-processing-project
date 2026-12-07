@@ -1,0 +1,30 @@
+Histology,Pathology,n
+fibroadenoma,benign,835
+invasive ductal carcinoma,malignant,520
+cyst,benign,142
+fibrocystic changes,benign,106
+invasive lobular carcinoma,malignant,42
+intraductal papilloma,benign,41
+sclerosing adenosis,benign,37
+hyperplasia,benign,31
+lipoma,benign,17
+papillary carcinoma,malignant,11
+phyllodes tumor,benign,10
+mastitis,benign,10
+fat necrosis,benign,8
+mucinous carcinoma,malignant,8
+hamartoma,benign,7
+proliferative lesions,benign,6
+metaplasia apocrina,benign,6
+lymphoma,malignant,6
+adenocarcinoma,malignant,5
+ductal carcinoma in situ,malignant,4
+lobular carcinoma in situ,malignant,4
+medullary carcinoma,malignant,4
+phyllodes tumor,malignant,3
+duct ectasia,benign,2
+ductal hyperplasia,benign,2
+galactocele,benign,2
+fibrosis,benign,2
+lymph node,benign,2
+lobular atrophy,benign,2

@@ -1,0 +1,3 @@
+# Makineye özel yollar. Başka bir bilgisayarda sadece bu dosyayı değiştir
+# (veya BUSBRA_ROOT ortam değişkenini ayarla — o öncelikli).
+data_root: C:/data/BUSBRA/BUSBRA

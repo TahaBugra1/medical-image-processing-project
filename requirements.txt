@@ -19,3 +19,8 @@ medpy
 gradio>=4.0
 jupyter
 pytest
+imbalanced-learn
+xgboost
+mrmr-selection
+shap
+pyarrow

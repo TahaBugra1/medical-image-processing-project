@@ -1,0 +1,127 @@
+[
+  {
+    "check": "CSV ID sets identical",
+    "status": "PASS",
+    "detail": "bus_data=1875, 5-fold=1875, 10-fold=1875",
+    "examples": []
+  },
+  {
+    "check": "No duplicate IDs",
+    "status": "PASS",
+    "detail": "0 duplicate IDs",
+    "examples": []
+  },
+  {
+    "check": "Pathology consistent across CSVs",
+    "status": "PASS",
+    "detail": "0 mismatches",
+    "examples": []
+  },
+  {
+    "check": "One pathology per patient",
+    "status": "PASS",
+    "detail": "0 patients with mixed labels",
+    "examples": []
+  },
+  {
+    "check": "Every image has a fold",
+    "status": "PASS",
+    "detail": "0 without fold",
+    "examples": []
+  },
+  {
+    "check": "fold5: patient-level (no patient in 2 folds)",
+    "status": "PASS",
+    "detail": "0 leaking patients",
+    "examples": []
+  },
+  {
+    "check": "fold10: patient-level (no patient in 2 folds)",
+    "status": "PASS",
+    "detail": "0 leaking patients",
+    "examples": []
+  },
+  {
+    "check": "Every CSV row has an image",
+    "status": "PASS",
+    "detail": "0 missing",
+    "examples": []
+  },
+  {
+    "check": "Every CSV row has a mask",
+    "status": "PASS",
+    "detail": "0 missing",
+    "examples": []
+  },
+  {
+    "check": "No extra files outside CSV",
+    "status": "PASS",
+    "detail": "0 extra images, 0 extra masks",
+    "examples": []
+  },
+  {
+    "check": "Images are grayscale",
+    "status": "PASS",
+    "detail": "0 non-grayscale",
+    "examples": []
+  },
+  {
+    "check": "Image/mask sizes match",
+    "status": "PASS",
+    "detail": "0 mismatches",
+    "examples": []
+  },
+  {
+    "check": "Image size matches CSV Width/Height",
+    "status": "WARN",
+    "detail": "4 mismatches",
+    "examples": [
+      "bus_0856-l img=(353, 387) csv=(405,387)",
+      "bus_0857-r img=(393, 384) csv=(409,384)",
+      "bus_0912-l img=(352, 360) csv=(354,360)",
+      "bus_0990-l img=(352, 540) csv=(354,540)"
+    ]
+  },
+  {
+    "check": "Masks are binary",
+    "status": "PASS",
+    "detail": "0 non-binary",
+    "examples": []
+  },
+  {
+    "check": "Masks are non-empty",
+    "status": "PASS",
+    "detail": "0 empty",
+    "examples": []
+  },
+  {
+    "check": "Masks have one connected component",
+    "status": "WARN",
+    "detail": "3 masks with >1 component",
+    "examples": [
+      "bus_0101-l components=2",
+      "bus_0185-r components=2",
+      "bus_1046-l components=2"
+    ]
+  },
+  {
+    "check": "CSV BBOX matches mask bbox (+-2 px)",
+    "status": "WARN",
+    "detail": "1 mismatches",
+    "examples": [
+      "bus_0845-s mask=(291, 107, 87, 70) csv=(214, 77, 164, 100)"
+    ]
+  },
+  {
+    "check": "No exact duplicate images",
+    "status": "PASS",
+    "detail": "0 duplicate groups (0 across different patients)",
+    "examples": []
+  },
+  {
+    "check": "No near-duplicates across patients (dHash <= 4)",
+    "status": "PASS",
+    "detail": "0 suspicious pairs (inspect visually)",
+    "examples": []
+  }
+]
