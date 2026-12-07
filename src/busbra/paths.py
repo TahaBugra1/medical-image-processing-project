@@ -10,6 +10,7 @@ import yaml
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 FIGURES_DIR = PROJECT_ROOT / "reports" / "figures"
 TABLES_DIR = PROJECT_ROOT / "reports" / "tables"
+PROCESSED_DIR = PROJECT_ROOT / "data" / "processed"
 
 
 def data_root() -> Path:
