@@ -53,3 +53,6 @@ desktop.ini
 
 # Dökümantasyon
 docs/gorev_dagilimi.pdf
+# Superpowers çalışma dosyaları (yalnızca yerelde)
+docs/superpowers/
+.superpowers/
