@@ -3,6 +3,15 @@
 > Durum işaretleri: `[ ]` yapılacak · `[~]` devam ediyor · `[x]` bitti
 > Kurallar ve ortam için bkz. [CLAUDE.md](CLAUDE.md). Makale kuralları için bkz. [reports/makale/MAKALE_KURALLARI.md](reports/makale/MAKALE_KURALLARI.md).
 
+## ▶ Şu an neredeyiz? (her oturum başında buraya bak)
+
+| | |
+|---|---|
+| **Bitti** | Faz 0 (kurulum), Faz 1 (veri indirme, veri kontrolü, EDA) |
+| **Şimdi** | **Faz 0.5 — literatür taraması**: Claude taraması bitti ✅, Manus sonucu bekleniyor → ikisi birleştirilecek. Paralelde Faz 2'ye geçilebilir. |
+| **Sıradaki** | **T1 — Faz 2 eksikleri** (Faz 2'nin büyük kısmını Rua yaptı ✅; 4 küçük eksik, bkz. Faz 2) → T3 segmentasyon |
+| **Çalışma modu** | ⏱ **Zaman kısıtlı** → §7.1 protokolü geçerli. Zaman kalırsa §7.2 listesi sırayla yapılır. |
+
 ---
 
 ## 0. Özet
@@ -29,10 +38,71 @@
 
 **Makale yazarları:** Mesut Aslan (230260173), Murat Tunç (230260186), Rua Melhem (230260602), Semih Arda Pirlioğlu (240260172), Taha Buğra Ak (240260174).
 
-**Fiili çalışma:** Tüm aşamaları **Taha Buğra Ak + Claude Code** birlikte yürütür. Görev dağılımı kağıt üzerindedir (sunumda/makalede gerekirse kullanılabilir):
+**Roller (2026-12-08'den itibaren):**
+- **Kod:** Taha Buğra Ak (koordinasyon, repo sahibi), Semih Arda Pirlioğlu, Rua Melhem — paralel çalışır.
+- **Makale:** Mesut Aslan, Murat Tunç — kod yazmaz, branch açmaz; `reports/makale/` üzerinde çalışır.
 
-| Kişi | Kağıt üzerindeki aşama |
-|---|---|
+### 1.1 Git akışı
+
+- Her iş için **kısa ömürlü özellik branch'i**: `<isim>/<iş>` (ör. `semih/onislem-filtreler`). Birkaç günde biter.
+- Bitince GitHub'da **Pull Request** → ekipten biri bakar → `main`'e birleştirilir → branch silinir.
+- `main`'e doğrudan push yok. Herkes yeni işe başlamadan önce `git pull` ile güncel `main`'i alır.
+- Herkes kendi klasöründe çalışır; ortak dosyalara (`data/meta.py`, `metrics.py`, `configs/`) dokunan değişiklik küçük, ayrı bir PR olur.
+
+### 1.2 Branch'ler ve bağımlılıklar
+
+İlke: **Taha kimseyi beklemez.** Semih ve Rua'ya, Taha'nın ana yolunu tıkamayan, en fazla 2'şer bağımsız iş verilir. Taha'nın sırası, ihtiyaç duyduğu dış çıktılar hazır olduktan sonraya denk gelecek şekilde dizilir.
+
+**Semih (2 iş, CPU)**
+
+| # | Branch | Klasör | Ne yapar | Bekler mi? |
+|---|---|---|---|---|
+| S1 | `semih/onislem-filtreler` | `preprocessing/` | Median, bilateral, NLM, SRAD, CLAHE; `apply(img, method)` arayüzü + görsel karşılaştırma figürü + testler | Hayır, hemen başlar |
+| S2 | `semih/ozellik-cikarimi` | `features/` | Şekil + doku (GLCM, LBP) + first-order + posterior öznitelikler; uzman maskeleriyle `handcrafted_expert.parquet`; öznitelik sözlüğü (ad, formül) | Hayır (uzman maskeleri hazır) |
+
+**Rua (2 iş, CPU)** — ayrıca Faz 2 altyapısının büyük kısmını yaptı ✅ (`23cc51c`)
+
+| # | Branch | Klasör | Ne yapar | Bekler mi? |
+|---|---|---|---|---|
+| R1 | `rua/klasik-siniflandirma` | `classical/` | Nested CV pipeline (scaler → seçim → sınıflandırıcı), SVM/RF/KNN/LR/XGBoost, eşik validation'da | Hayır: EDA ölçümleri (`lesion_stats.parquet`) + hazır `busbra.metrics` ve `make_fold_split` ile hemen başlar |
+| R2 | `rua/ozellik-secimi` | `classical/` | ANOVA, MI, mRMR, RFE, LASSO, RF önemi, PCA; seçim × k × sınıflandırıcı deney matrisi + kararlılık tablosu | S2'nin tablosu gelene kadar EDA ölçümleriyle çalışır |
+
+**Taha (geri kalan her şey, GPU dahil)**
+
+| # | Branch | Ne yapar | Dış bağımlılık |
+|---|---|---|---|
+| T1 | `taha/faz2-eksikler` | Rua'nın Faz 2'sindeki 4 eksik: test düzeltmesi, HD95 NaN, `youden_threshold`, letterbox + augmentasyon dönüşümleri. **İlk birleştirilen PR** | — |
+| T3 | `taha/segmentasyon` | Eğitim döngüsü + U-Net vs DeepLabV3+ (fold 0 deneme → 5 fold), out-of-fold tahmin maskeleri, overlay figürleri | — |
+| T4 | `taha/derin-siniflandirma` | CNN (tüm görüntü / ROI), Grad-CAM, `predictions.csv` | — |
+| T5 | `taha/cnn-oznitelik` | CNN öznitelikleri (`cnn_<model>.parquet`) + tahmin maskeleriyle el yapımı öznitelikler (S2'nin kodu, `pred_<model>` maskeleriyle) | S2 kodu (o zamana hazır olur) |
+| T6 | `taha/onislem-ablasyon` | En iyi seg + CNN modelini S1 filtreleriyle yeniden koşmak (ham vs filtreli) | S1 (o zamana hazır olur) |
+| T7 | `taha/analiz` | Faz 8: ana karşılaştırma tablosu, ROC, confusion matrix, DeLong/McNemar/Wilcoxon, cihaz + BI-RADS alt grupları | R1, R2 sonuçları (son adım) |
+| T8 | `taha/ekstra-*` | §7.2 listesi (zaman kalırsa): kaliper temizleme, Attention U-Net, çok görevli model, demo | — |
+
+**Makale (Mesut, Murat — branch yok, beklemeden başlar):** [literatur_claude.md](reports/makale/literatur_claude.md) ile Giriş + İlgili Çalışmalar; EDA figürleri/tablolarıyla Veri Seti bölümü; [MAKALE_KURALLARI.md](reports/makale/MAKALE_KURALLARI.md)'na göre şablon. Yöntem bölümü S1/S2/R1/R2 birleştikçe, Sonuçlar T7'den sonra yazılır.
+
+**Zaman çizelgesi (gösterim):**
+```
+Taha  : T1 ─ T3 (GPU) ─ T4 (GPU) ─ T5 ─ T6 ─ T7 ─ T8
+Semih : S1 ───────── S2 ──────────────┘(T5'e kod)
+Rua   :   R1 ──────────── R2 ─────────────────────┘(T7'ye sonuç)
+Makale: Giriş + İlgili Çalışmalar + Veri Seti ─── Yöntem ─── Sonuçlar
+```
+
+### 1.3 Dosya sözleşmeleri (arayüzler — değiştirmek için ekipte konuşulur)
+
+| Ne | Üreten | Kullanan | Format |
+|---|---|---|---|
+| Metrikler | Rua (Faz 2) + T1 | herkes | `busbra.metrics`: `classification_metrics(y_true, y_pred, y_score)`, `segmentation_metrics(y_true, y_pred)` (HD95 piksel), `youden_threshold(y_true, y_score)` (T1) |
+| Ön işlem | S1 | T6, S2 | `busbra.preprocessing.apply(img: uint8 HxW, method: str) -> uint8 HxW`; `method="none"` görüntüyü aynen döndürür |
+| El yapımı öznitelikler | S2 (uzman), T5 (tahmin maskesi) | R1, R2, T7 | `data/processed/features/handcrafted_<maske>.parquet` — satır = görüntü; `ID` + öznitelik sütunları; `<maske>` = `expert` / `pred_<model>` |
+| Tahmin maskeleri | T3 | T5 | `busbra.data.artifacts.save_prediction_masks` → `data/processed/pred_masks/<deney>/fold_<N>/<ID>.png` — out-of-fold, orijinal boyut, 0/255 (`read_mask` ile {0,1} okunur) |
+| CNN öznitelikleri | T5 | R1/R2 pipeline'ı (Taha koşar), T7 | `data/processed/features/cnn_<model>.parquet` — `ID` + `f0..fN`; her görüntü kendi test foldunun modelinden |
+| Tahminler | herkes | Faz 8 | `busbra.experiment.save_run_results` → `outputs/<run>/predictions.csv` — `ID, fold, label, score` (seg için `dice, iou, hd95`) |
+
+Fold bilgisi her yerde `busbra.data.meta.load_metadata()` → `fold5` (1–5); train/val/test bölmesi yalnızca `busbra.data.splits.make_fold_split` ile yapılır, kimse kendi bölmesini yazmaz. Görüntü kimliği sütunu her dosyada `ID`.
+
+---|---|
 | Mesut Aslan | (1) Ön-işlem |
 | Murat Tunç | Segmentasyon |
 | Rua Melhem | (2) Özellik çıkarımı |
@@ -183,10 +253,15 @@ SVM (RBF + lineer), Random Forest, KNN, Lojistik Regresyon, XGBoost/LightGBM, ML
 - [x] CLAUDE.md, PLAN.md, README.md, requirements.txt, .gitignore, dizin yapısı
 - [x] `git init`, GitHub remote (`TahaBugra1/medical-image-processing-project`)
 - [x] `scripts/download_data.py`
-- [ ] İlk commit + push
+- [x] İlk commit + push
 - [x] `.venv` (Python 3.12) + PyTorch 2.6 cu124 + tüm bağımlılıklar kuruldu; GPU (RTX 4060) görünüyor
 
-### Faz 0.5 — Hedefli literatür taraması (veri indirilirken)
+### Faz 0.5 — Hedefli literatür taraması `[~] şu an burada`
+- [ ] Manus taraması ([manus_literatur_prompt.md](reports/makale/manus_literatur_prompt.md)) → `literatur_manus.md`
+- [x] Claude taraması → [literatur_claude.md](reports/makale/literatur_claude.md) (+ `.csv`, `.bib`): 99 kaynak (A 21, B 7, C 26, D 16, E 16, F 3, G 5, H 5); 98 DOI Crossref/DataCite ile doğrulandı (E11 EfficientNet DOI'siz, PMLR). Ham notlar: `reports/makale/research_notes/`
+- [ ] Ücretli makalelerin PDF'leri kütüphaneden → `C:\data\papers\` (repoya girmez). Liste: literatur_claude.md §7. İlk üç: BUS-BRA makalesi (10.1002/mp.16812), Ramollari 2026 Tablo 4/S5 (10.3390/a19111011), Gómez Flores 2015 Pattern Recognition (10.1016/j.patcog.2014.06.006)
+- [ ] İkisi birleştirilip doğrulanır → `literatur.md`
+
 Amaç: makalenin Giriş + İlgili Çalışmalar bölümü, yöntem seçimlerinin gerekçesi ve sonuçlarımız için **kıyas değerleri**. Kapsamlı değil, hedefli: ~20–25 kaynak.
 - [ ] BUS-BRA'yı kullanan çalışmalar ve raporladıkları Dice / AUC (doğrudan kıyas tablosu)
 - [ ] Diğer meme US veri setleri (BUSI, UDIAT Dataset B) üzerindeki önemli çalışmalar
@@ -203,9 +278,20 @@ Amaç: makalenin Giriş + İlgili Çalışmalar bölümü, yöntem seçimlerinin
 - [x] `tests/test_splits.py`: fold sızıntı testleri (6 test geçiyor)
 - **Çıktı:** makalenin "Veri Seti" alt bölümü + EDA figürleri
 
-### Faz 2 — Ortak altyapı
-- [ ] Dataset sınıfı, fold yükleyici (dış + iç, hasta gruplu), metrikler, sonuç toplama, testler
-- [ ] Ortak arayüz: her aşama `data/processed/` altına belirli formatta çıktı yazar (maskeler PNG, öznitelikler parquet, tahminler CSV)
+### Faz 2 — Ortak altyapı ✅ (Rua — `23cc51c`, 2026-12-07; inceleme: Claude, 2026-12-08)
+- [x] İç bölme: `busbra.data.splits.make_fold_split` — dış test = resmi fold, iç validation hasta bazlı `StratifiedGroupKFold` (~%14); sızıntı kontrolleri içinde
+- [x] Dataset: `busbra.data.dataset.BUSBRADataset` — görüntü + maske + etiket + `patient_id`; dönüşüm dışarıdan (Albumentations) verilir
+- [x] `busbra.metrics`: `classification_metrics(y_true, y_pred, y_score)` (Acc, Precision, Recall/Sens, Spec, BalAcc, F1, AUC, tn/fp/fn/tp), `segmentation_metrics(y_true, y_pred)` (Dice, IoU, HD95 piksel)
+- [x] Run kaydı: `busbra.experiment.create_run` / `save_run_results` (seed, config, git hash + dirty, python/torch sürümü) → `outputs/<zaman>_<deney>_f<fold>/`
+- [x] Sonuç toplama: `aggregate_fold_metrics` + `scripts/aggregate_results.py` (mean ± std, n_folds)
+- [x] Ortak çıktı yazıcıları: `busbra.data.artifacts` (tahmin maskeleri, öznitelik parquet, tahmin CSV)
+- [x] Testler: 28 testten 27'si geçiyor (aşağıdaki 1. madde)
+- **Eksikler → T1 (Taha):**
+  1. `tests/test_experiment.py` `git_dirty is True` varsayıyor → temiz checkout'ta düşüyor; testi ortamdan bağımsız yap
+  2. HD95: tek bir görüntüde tahmin boşsa bütün foldun HD95'i NaN oluyor → `nanmean` + boş tahmin sayısını ayrı raporla
+  3. Youden eşiği fonksiyonu yok (`youden_threshold(y_true, y_score)`)
+  4. Letterbox 256 (oran koruyarak pad + resize; maske nearest) + augmentasyon (dikey flip yok) dönüşümleri yok
+- Eğitim döngüsü T3'te (segmentasyonla birlikte) yazılır.
 
 ### Faz 3 — Ön-işlem
 - [ ] Filtreler + kontrast + ROI kırpma modülü (`src/busbra/preprocessing/`)
@@ -240,6 +326,33 @@ Amaç: makalenin Giriş + İlgili Çalışmalar bölümü, yöntem seçimlerinin
 ---
 
 ## 7. Önceliklendirme
+
+### 7.1 Zaman kısıtlı protokol (şu an geçerli)
+
+Her notlanan aşamada **2 yöntem** karşılaştırılır:
+
+| Aşama | Yöntem 1 | Yöntem 2 |
+|---|---|---|
+| Ön işlem | Ham görüntü | Ön işlenmiş (kontrast iyileştirme + gürültü azaltma) |
+| Segmentasyon | U-Net | DeepLabV3+ |
+| Özellik çıkarımı | El yapımı (şekil + doku) | CNN öznitelikleri |
+| Özellik seçimi | ANOVA / mRMR | LASSO |
+| Sınıflandırma | Klasik (SVM, RF) | Derin (CNN) |
+
+GPU süresi (~40 saat → ~8–10 saat):
+1. **Deneme:** Derin modeller yalnızca **fold 0**'da eğitilir → model ve ayar seçimi. Bu sayılar makaleye girmez.
+2. **Kesin sonuç:** Seçilen modeller (2 segmentasyon + 1 derin sınıflandırma) **5 fold** koşar → makaledeki sayılar (mean ± std).
+3. **Klasik yöntemler** her zaman 5 fold (dakikalar sürer).
+
+### 7.2 Zaman kalırsa (öncelik sırasıyla)
+
+1. [ ] Denemede elenen derin modelleri de 5 fold koşmak (karşılaştırma tablosu büyür)
+2. [ ] Cetvel / + işareti / yazı temizleme (inpainting) ve "temiz vs ham" ablasyonu
+3. [ ] Attention U-Net; çok görevli (segmentasyon + sınıflandırma) model
+4. [ ] Grad-CAM / SHAP, alt grup analizi (cihaz, BI-RADS)
+5. [ ] Gradio demo
+
+### 7.3 Genel öncelik
 
 **Zorunlu (notlanan):** 4 aşamanın her biri en az iki yöntemin karşılaştırmasıyla; segmentasyon (en az klasik + U-Net); klasik ML vs CNN karşılaştırması; confusion matrix + ROC + metrik tabloları; makale.
 **İyi olur:** Çok görevli model, ön-işlem ablasyonunun tamamı, SHAP/Grad-CAM, alt grup analizi, istatistik testleri.
@@ -286,3 +399,7 @@ Amaç: makalenin Giriş + İlgili Çalışmalar bölümü, yöntem seçimlerinin
 | 2026-12-06 | Plan 4 notlanan aşama etrafında yeniden kuruldu; klasik hat (A) vs derin (B) ana karşılaştırma | Hocanın değerlendirme kriterleri |
 | 2026-12-06 | Özellik çıkarımı uzman maskesiyle başlar, tahmin maskesiyle tekrarlanır | Segmentasyonu beklemeden ilerlemek + segmentasyon etkisini ölçmek |
 | 2026-12-06 | Tüm iş Taha + Claude tarafından yapılır; görev dağılımı kağıt üzerinde | Ekip kararı |
+| 2026-12-07 | Zaman kısıtlı protokol (§7.1): aşama başına 2 yöntem; derin modeller fold 0'da denenir, yalnızca seçilenler 5 fold | Zaman az; GPU süresi ~40 → ~8–10 saat; raporlanan sayılar yine 5 fold |
+| 2026-12-07 | Sıra: önce literatür taraması, sonra Faz 2 | Kıyas değerleri ve yöntem gerekçesi literatürden gelir |
+| 2026-12-08 | Faz 2 altyapısı Rua'nın `23cc51c` commit'i olarak kabul edildi; API adları (`classification_metrics`, `ID`, `pred_masks/<deney>/fold_N`) sözleşme oldu | İnceleme: doğru, 4 küçük eksik T1'e |
+| 2026-12-08 | Kod: Taha + Semih + Rua paralel, özellik branch'leri + PR; Mesut + Murat makale | Ekip kararı; bağımlılıklar dosya sözleşmeleriyle çözülür (§1.2–1.3) |
