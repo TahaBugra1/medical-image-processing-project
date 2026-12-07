@@ -9,7 +9,7 @@
 |---|---|
 | **Bitti** | Faz 0 (kurulum), Faz 1 (veri indirme, veri kontrolü, EDA) |
 | **Şimdi** | **Faz 0.5 — literatür taraması**: Claude taraması bitti ✅, Manus sonucu bekleniyor → ikisi birleştirilecek. Paralelde Faz 2'ye geçilebilir. |
-| **Sıradaki** | **T1 — Faz 2 eksikleri** (Faz 2'nin büyük kısmını Rua yaptı ✅; 4 küçük eksik, bkz. Faz 2) → T3 segmentasyon |
+| **Sıradaki** | T1 (Faz 2 eksikleri) PR'da ✅ → **T3 segmentasyon** (eğitim döngüsü + U-Net vs DeepLabV3+) |
 | **Çalışma modu** | ⏱ **Zaman kısıtlı** → §7.1 protokolü geçerli. Zaman kalırsa §7.2 listesi sırayla yapılır. |
 
 ---
@@ -285,12 +285,13 @@ Amaç: makalenin Giriş + İlgili Çalışmalar bölümü, yöntem seçimlerinin
 - [x] Run kaydı: `busbra.experiment.create_run` / `save_run_results` (seed, config, git hash + dirty, python/torch sürümü) → `outputs/<zaman>_<deney>_f<fold>/`
 - [x] Sonuç toplama: `aggregate_fold_metrics` + `scripts/aggregate_results.py` (mean ± std, n_folds)
 - [x] Ortak çıktı yazıcıları: `busbra.data.artifacts` (tahmin maskeleri, öznitelik parquet, tahmin CSV)
-- [x] Testler: 28 testten 27'si geçiyor (aşağıdaki 1. madde)
-- **Eksikler → T1 (Taha):**
-  1. `tests/test_experiment.py` `git_dirty is True` varsayıyor → temiz checkout'ta düşüyor; testi ortamdan bağımsız yap
-  2. HD95: tek bir görüntüde tahmin boşsa bütün foldun HD95'i NaN oluyor → `nanmean` + boş tahmin sayısını ayrı raporla
-  3. Youden eşiği fonksiyonu yok (`youden_threshold(y_true, y_score)`)
-  4. Letterbox 256 (oran koruyarak pad + resize; maske nearest) + augmentasyon (dikey flip yok) dönüşümleri yok
+- [x] Testler: 48/48 geçiyor (veri yokken 42 geçer + 6 atlanır)
+- **Eksikler → T1 (Taha)** — `taha/faz2-eksikler`, kapatıldı:
+  - [x] `git_dirty` testi ortamdan bağımsız
+  - [x] HD95: tanımlı görüntüler üzerinden ortalama + `hd95_undefined` sayacı
+  - [x] `busbra.metrics.youden_threshold(y_true, y_score)` (yalnızca validation'da)
+  - [x] `busbra.data.transforms`: `letterbox`, `unletterbox`, `build_transforms(cfg, train)`; augmentasyon `configs/*.yaml → augment:` (dikey flip yok)
+  - [x] `.github/CODEOWNERS` + `.github/workflows/tests.yml` (her PR'da pytest)
 - Eğitim döngüsü T3'te (segmentasyonla birlikte) yazılır.
 
 ### Faz 3 — Ön-işlem
