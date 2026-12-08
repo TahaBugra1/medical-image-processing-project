@@ -11,6 +11,7 @@ import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import roc_auc_score
 from sklearn.model_selection import GridSearchCV, StratifiedGroupKFold
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.pipeline import Pipeline
@@ -164,6 +165,7 @@ def run_classical_fold(
     experiment_name: str | None = None,
     n_jobs: int = 1,
     output_root: Path = OUTPUTS_DIR,
+    pipeline_cache: Path | None = None,
 ) -> dict[str, Any]:
     """Tune on patient-grouped inner CV, choose a threshold on validation, test once."""
     if inner_splits < 2:
@@ -235,6 +237,8 @@ def run_classical_fold(
         selection_options=selection_options,
         seed=seed,
     )
+    if pipeline_cache is not None:
+        pipeline.set_params(memory=str(pipeline_cache))
     search = GridSearchCV(
         pipeline,
         param_grid={
@@ -286,6 +290,7 @@ def run_classical_fold(
         "estimator_options": dict(estimator_options),
         "parameter_grid": dict(param_grid),
         "best_params": search.best_params_,
+        "validation_auc": float(roc_auc_score(y_validation, validation_scores)),
         "validation_youden_threshold": threshold,
     }
     run_dir = create_run(

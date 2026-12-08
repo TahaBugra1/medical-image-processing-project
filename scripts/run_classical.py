@@ -24,9 +24,11 @@ def main() -> int:
     parser.add_argument("--config", type=Path, default=PROJECT_ROOT / "configs" / "classical.yaml")
     parser.add_argument("--model")
     parser.add_argument("--fold", type=int)
-    parser.add_argument("--features", type=Path)
+    parser.add_argument("--features", type=Path, help="Path to an existing Parquet feature table.")
     parser.add_argument("--output-root", type=Path)
     args = parser.parse_args()
+    if args.features is not None and not args.features.is_file():
+        parser.error(f"--features must point to an existing Parquet file: {args.features}")
 
     config = yaml.safe_load(args.config.read_text(encoding="utf-8"))
     model_name = args.model or "logistic_regression"
@@ -41,7 +43,7 @@ def main() -> int:
         feature_path = Path(config["features"])
         if not feature_path.is_absolute():
             feature_path = PROJECT_ROOT / feature_path
-    if feature_path.is_file():
+    if args.features is not None or feature_path.is_file():
         feature_table = pd.read_parquet(feature_path)
     else:
         feature_table = compute_lesion_stats(root, metadata, cache=feature_path)

@@ -1,9 +1,27 @@
+import sys
+
 import numpy as np
 import pandas as pd
 import pytest
 import yaml
 
 from busbra.classical.runner import feature_columns, run_classical_fold, youden_threshold
+from scripts import run_classical, run_selection_matrix
+
+
+@pytest.mark.parametrize("command", [run_classical, run_selection_matrix])
+@pytest.mark.parametrize("is_directory", [False, True])
+def test_cli_rejects_invalid_explicit_feature_path(command, is_directory, tmp_path, monkeypatch, capsys):
+    feature_path = tmp_path / "handcrafted_expert.parquet"
+    if is_directory:
+        feature_path.mkdir()
+    monkeypatch.setattr(sys, "argv", [command.__name__, "--features", str(feature_path)])
+
+    with pytest.raises(SystemExit) as error:
+        command.main()
+
+    assert error.value.code == 2
+    assert str(feature_path) in capsys.readouterr().err
 
 
 def _classification_data(patient_count=100):
@@ -76,3 +94,4 @@ def test_run_classical_fold_writes_patient_safe_fold_results(tmp_path):
     )
     run_config = yaml.safe_load((run_dir / "config.yaml").read_text(encoding="utf-8"))
     assert "BIRADS" not in run_config["feature_columns"]
+    assert run_config["validation_auc"] > 0.9

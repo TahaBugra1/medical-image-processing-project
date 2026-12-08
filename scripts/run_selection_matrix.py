@@ -56,9 +56,11 @@ def main() -> int:
     parser.add_argument("--k", action="append", type=_parse_feature_count)
     parser.add_argument("--model", action="append")
     parser.add_argument("--fold", action="append", type=int)
-    parser.add_argument("--features", type=Path)
+    parser.add_argument("--features", type=Path, help="Path to an existing Parquet feature table.")
     parser.add_argument("--output-root", type=Path, default=OUTPUTS_DIR)
     args = parser.parse_args()
+    if args.features is not None and not args.features.is_file():
+        parser.error(f"--features must point to an existing Parquet file: {args.features}")
 
     config = yaml.safe_load(args.config.read_text(encoding="utf-8"))
     classical_config = yaml.safe_load(args.classical_config.read_text(encoding="utf-8"))
@@ -77,7 +79,7 @@ def main() -> int:
         feature_path = Path(config["features"])
         if not feature_path.is_absolute():
             feature_path = PROJECT_ROOT / feature_path
-    if feature_path.is_file():
+    if args.features is not None or feature_path.is_file():
         feature_table = pd.read_parquet(feature_path)
     else:
         feature_table = compute_lesion_stats(root, metadata, cache=feature_path)
@@ -112,6 +114,7 @@ def main() -> int:
                         experiment_name=experiment,
                         n_jobs=int(config["n_jobs"]),
                         output_root=args.output_root,
+                        pipeline_cache=args.output_root / ".pipeline_cache",
                     )
                     print(
                         f"Completed {experiment}, fold {fold}: "

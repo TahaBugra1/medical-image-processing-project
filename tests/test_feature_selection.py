@@ -77,12 +77,14 @@ def test_classification_fold_records_features_selected_inside_pipeline(tmp_path)
         val_fraction=0.2,
         inner_splits=2,
         output_root=tmp_path,
+        pipeline_cache=tmp_path / "pipeline_cache",
     )
 
     run_config = yaml.safe_load(
         (result["run_dir"] / "config.yaml").read_text(encoding="utf-8")
     )
     assert run_config["selection_method"] == "anova"
+    assert (tmp_path / "pipeline_cache" / "joblib").is_dir()
     assert len(run_config["selected_features"]) == 1
     assert run_config["selected_features"][0] in {"signal", "noise"}
 
