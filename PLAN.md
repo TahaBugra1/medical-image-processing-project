@@ -7,9 +7,9 @@
 
 | | |
 |---|---|
-| **Bitti** | Faz 0 (kurulum), Faz 1 (veri indirme, veri kontrolü, EDA) |
-| **Şimdi** | **Faz 0.5 — literatür taraması**: Claude taraması bitti ✅, Manus sonucu bekleniyor → ikisi birleştirilecek. Paralelde Faz 2'ye geçilebilir. |
-| **Sıradaki** | T1 (Faz 2 eksikleri) PR'da ✅ → **T3 segmentasyon** (eğitim döngüsü + U-Net vs DeepLabV3+) |
+| **Bitti** | Faz 0, Faz 1 (veri + EDA), Faz 0.5 literatür (Claude + Manus birleşik + PDF turu, 116 kaynak), Faz 2 altyapısı (Rua) + T1 eksikleri (PR #2, CI testleri) |
+| **Şimdi** | **T3 — segmentasyon** (Taha): eğitim döngüsü + U-Net vs DeepLabV3+. Paralelde: Semih S1/S2, Rua R1/R2, Mesut + Murat makale |
+| **Bekleyen** | Teslim tarihi |
 | **Çalışma modu** | ⏱ **Zaman kısıtlı** → §7.1 protokolü geçerli. Zaman kalırsa §7.2 listesi sırayla yapılır. |
 
 ---
@@ -58,7 +58,7 @@
 | # | Branch | Klasör | Ne yapar | Bekler mi? |
 |---|---|---|---|---|
 | S1 | `semih/onislem-filtreler` | `preprocessing/` | Median, bilateral, NLM, SRAD, CLAHE; `apply(img, method)` arayüzü + görsel karşılaştırma figürü + testler | Hayır, hemen başlar |
-| S2 | `semih/ozellik-cikarimi` | `features/` | Şekil + doku (GLCM, LBP) + first-order + posterior öznitelikler; uzman maskeleriyle `handcrafted_expert.parquet`; öznitelik sözlüğü (ad, formül) | Hayır (uzman maskeleri hazır) |
+| S2 | `semih/ozellik-cikarimi` | `features/` | Şekil + doku (GLCM, LBP) + first-order + posterior öznitelikler; uzman maskeleriyle `handcrafted_expert.parquet`; öznitelik sözlüğü (ad, formül). **Öncelik şekil öznitelikleri** (convexity/solidity, kenar düzensizliği, yön / en-boy oranı); **GLCM'de açılar ayrı tutulur, ortalaması alınmaz** (bkz. Faz 0.5 çıkarımları) | Hayır (uzman maskeleri hazır) |
 
 **Rua (2 iş, CPU)** — ayrıca Faz 2 altyapısının büyük kısmını yaptı ✅ (`23cc51c`)
 
@@ -76,10 +76,10 @@
 | T4 | `taha/derin-siniflandirma` | CNN (tüm görüntü / ROI), Grad-CAM, `predictions.csv` | — |
 | T5 | `taha/cnn-oznitelik` | CNN öznitelikleri (`cnn_<model>.parquet`) + tahmin maskeleriyle el yapımı öznitelikler (S2'nin kodu, `pred_<model>` maskeleriyle) | S2 kodu (o zamana hazır olur) |
 | T6 | `taha/onislem-ablasyon` | En iyi seg + CNN modelini S1 filtreleriyle yeniden koşmak (ham vs filtreli) | S1 (o zamana hazır olur) |
-| T7 | `taha/analiz` | Faz 8: ana karşılaştırma tablosu, ROC, confusion matrix, DeLong/McNemar/Wilcoxon, cihaz + BI-RADS alt grupları | R1, R2 sonuçları (son adım) |
+| T7 | `taha/analiz` | Faz 8: ana karşılaştırma tablosu, ROC, confusion matrix, DeLong/McNemar/Wilcoxon, **cihaz bazında analiz (zorunlu**: cihaz başına duyarlılık / malign kaçırma oranı, Toshiba vs GE) + BI-RADS alt grupları | R1, R2 sonuçları (son adım) |
 | T8 | `taha/ekstra-*` | §7.2 listesi (zaman kalırsa): kaliper temizleme, Attention U-Net, çok görevli model, demo | — |
 
-**Makale (Mesut, Murat — branch yok, beklemeden başlar):** [literatur_claude.md](reports/makale/literatur_claude.md) ile Giriş + İlgili Çalışmalar; EDA figürleri/tablolarıyla Veri Seti bölümü; [MAKALE_KURALLARI.md](reports/makale/MAKALE_KURALLARI.md)'na göre şablon. Yöntem bölümü S1/S2/R1/R2 birleştikçe, Sonuçlar T7'den sonra yazılır.
+**Makale (Mesut, Murat — branch yok, beklemeden başlar):** [literatur.md](reports/makale/literatur.md) ile Giriş + İlgili Çalışmalar; EDA figürleri/tablolarıyla Veri Seti bölümü; [MAKALE_KURALLARI.md](reports/makale/MAKALE_KURALLARI.md)'na göre şablon. Yöntem bölümü S1/S2/R1/R2 birleştikçe, Sonuçlar T7'den sonra yazılır.
 
 **Zaman çizelgesi (gösterim):**
 ```
@@ -196,9 +196,9 @@ Her adımın **etkisi ölçülür** (ablasyon tablosu makaleye girer):
 
 | Grup | Öznitelikler (örnek) | Klinik karşılığı |
 |---|---|---|
-| **Şekil / morfoloji** (maskeden) | alan, çevre, dairesellik, kompaktlık, solidity, convexity, eksantriklik, **en/boy oranı (taller-than-wide)**, kenar pürüzlülüğü, Fourier tanımlayıcıları, normalize radyal uzunluk istatistikleri | düzensiz şekil, spiküler kenar → malign |
+| **Şekil / morfoloji** (maskeden) | alan, çevre, dairesellik, kompaktlık, solidity, convexity, eksantriklik, **en/boy oranı (taller-than-wide)**, kenar pürüzlülüğü, Fourier tanımlayıcıları, normalize radyal uzunluk istatistikleri | düzensiz şekil, spiküler kenar → malign. **Literatürde en güçlü tekil grup** (convexity AUC > 0.81 [C12]; margin ve orientation tüm yöntemlerde seçilmiş [C21]) |
 | **First-order yoğunluk** (ROI içi) | ortalama, std, çarpıklık, basıklık, entropi, percentile'lar | ekojenite |
-| **Doku – GLCM** | kontrast, korelasyon, enerji, homojenlik, dissimilarity (çoklu mesafe/açı, ortalaması) | iç yapı heterojenliği |
+| **Doku – GLCM** | kontrast, korelasyon, enerji, homojenlik, dissimilarity (çoklu mesafe/açı; **açılar ayrı tutulur, ortalaması alınmaz**: literatürde ortalama alınca AUC 0.87 → 0.81, [C11]) | iç yapı heterojenliği |
 | **Doku – LBP** | uniform LBP histogramı (P=8,R=1 ve P=16,R=2) | mikro doku |
 | **Doku – diğer** | GLRLM / Gabor filtre bankası / dalgacık (wavelet) enerjileri (en az biri) | |
 | **Posterior akustik / kenar** | lezyon altı bölge / yan bölgeler yoğunluk oranı; lezyon içi-dışı kontrast; kenar gradyan şiddeti | posterior gölgelenme → malign |
@@ -256,11 +256,14 @@ SVM (RBF + lineer), Random Forest, KNN, Lojistik Regresyon, XGBoost/LightGBM, ML
 - [x] İlk commit + push
 - [x] `.venv` (Python 3.12) + PyTorch 2.6 cu124 + tüm bağımlılıklar kuruldu; GPU (RTX 4060) görünüyor
 
-### Faz 0.5 — Hedefli literatür taraması `[~] şu an burada`
-- [ ] Manus taraması ([manus_literatur_prompt.md](reports/makale/manus_literatur_prompt.md)) → `literatur_manus.md`
+### Faz 0.5 — Hedefli literatür taraması `[x] bitti (2026-12-08)`
+- [x] Manus taraması ([manus_literatur_prompt.md](reports/makale/manus_literatur_prompt.md)) → [literatur_manus.md](reports/makale/literatur_manus.md): 32 kaynak; 20'si bizde vardı, 12 yeni (künyeler Crossref/DataCite ile doğrulandı)
 - [x] Claude taraması → [literatur_claude.md](reports/makale/literatur_claude.md) (+ `.csv`, `.bib`): 99 kaynak (A 21, B 7, C 26, D 16, E 16, F 3, G 5, H 5); 98 DOI Crossref/DataCite ile doğrulandı (E11 EfficientNet DOI'siz, PMLR). Ham notlar: `reports/makale/research_notes/`
-- [ ] Ücretli makalelerin PDF'leri kütüphaneden → `C:\data\papers\` (repoya girmez). Liste: literatur_claude.md §7. İlk üç: BUS-BRA makalesi (10.1002/mp.16812), Ramollari 2026 Tablo 4/S5 (10.3390/a19111011), Gómez Flores 2015 Pattern Recognition (10.1016/j.patcog.2014.06.006)
-- [ ] İkisi birleştirilip doğrulanır → `literatur.md`
+- [x] İkisi birleştirildi → [literatur.md](reports/makale/literatur.md) (+ `.csv`, `.bib`): **111 kaynak**. Farklar ve kararlar §0.1'de. ⚠️ Manus'un BUS-BRA makalesinden aktardığı temel sayılar (DeepLabV3+ IoU 0.807, ResNet18 AUC 0.931) PDF alınmadan makaleye konmaz → ✅ 2026-12-08 PDF ile teyit edildi
+- [x] İkinci kontrol turu (2026-12-08, literatur.md §0.3 ve §8): BUS-BRA'ya atıf yapan 265 yayın OpenAlex'ten tarandı; 9 açık erişimli makalenin tam metni okundu; 3 kaynak eklendi (A24–A26) → **114 kaynak**; Taha'nın indirdiği Gómez-Flores 2026 okununca A27 eklendi → **115 kaynak**. Katkı iddiası ve sınıflandırma hedefi düzeltildi
+- [x] Çekirdek set (40 kesin + 8 koşullu) ve kontrol listeleri → [makale_kaynaklari.md](reports/makale/makale_kaynaklari.md)
+- [x] PDF turu (2026-12-08, literatur.md §0.4): Taha 6 PDF indirdi (`data/papers/`, git'e girmez), Claude okudu. A1 temel sayıları teyit edildi (uzman maskesi girdi kanalı ve dikey yansıtma notuyla); C25 (Gómez Flores 2015) okundu; Perales-García 2024 okundu → **A28**, toplam **116 kaynak**. BoostCNN (A25) alınmadı, yalnızca özet → koşullu kalıyor
+- [x] Künyeler Crossref ile, sayılar PDF'lerden doğrulandı; ayrı manuel kontrol gerekmiyor
 
 Amaç: makalenin Giriş + İlgili Çalışmalar bölümü, yöntem seçimlerinin gerekçesi ve sonuçlarımız için **kıyas değerleri**. Kapsamlı değil, hedefli: ~20–25 kaynak.
 - [ ] BUS-BRA'yı kullanan çalışmalar ve raporladıkları Dice / AUC (doğrudan kıyas tablosu)
@@ -270,6 +273,21 @@ Amaç: makalenin Giriş + İlgili Çalışmalar bölümü, yöntem seçimlerinin
 - [ ] Derin sınıflandırma + çok görevli (seg+cls) yaklaşımlar
 - [ ] Çıktı: `reports/makale/literatur.md` → her kaynak için APA künyesi, DOI, veri seti, yöntem, sonuç, bizimle ilişkisi
 - ⚠️ Her kaynak **gerçekten var olduğu DOI/Scholar üzerinden doğrulanarak** eklenir; künyeler APA formatında Scholar'dan alınır.
+
+**Literatürden çıkanlar (2026-12-08, ayrıntı: [literatur.md](reports/makale/literatur.md))** — her iş bunlara göre yapılır:
+
+| Konu | Karar | Kaynak |
+|---|---|---|
+| Segmentasyon hedefi | **Dice ≈ 0.89–0.90** (resmi foldlarda U-Net 0.9007, DeepLabV3+ 0.8990). Veri seti makalesinde DeepLabV3+ Jaccard 0.807–0.812 → ortalama Dice en fazla ≈ 0.90; tutarlı | [A2], [A1] |
+| Sınıflandırma hedefi | **Girdiye bağlı.** Tam görüntü: resmi foldlarda ResNet-50 AUC 0.865 ± 0.025 [A3]. **ROI (bizim ana model): AUC ≈ 0.90–0.92.** Veri seti makalesi ResNet18 0.931 ± 0.025 / ResNet50 0.920 ± 0.021 [A1 Tablo 3], ama ROI uzman maskesinden ve maske ayrıca girdi kanalı, artırmada dikey yansıtma var → **iyimser üst referans**, makalede bu fark yazılır. A4: uzman maskeli ROI 0.903, otomatik maskeyle 0.849 → uzman ve tahmin maskesi ROI'leri ayrı raporlanır (§4.1). Hasta düzeyi tek bölmede 0.953 raporu da var [A26, düşük profilli] | [A3], [A1], [A4] |
+| Sızıntı kontrolü | Dice > 0.92 ya da AUC > 0.95 çıkarsa bölme/sızıntı **kontrol edilir** (otomatik "hata" sayılmaz; hasta düzeyinde 0.953 raporlayan çalışma var) | [A14], [A17], [H3] |
+| Makalenin katkısı | Üç yakın çalışma var: [A24] el yapımı (şekil + doku) + SVM vs CNN (3-fold, hasta düzeyi belirtilmemiş, seçim yok); [A27] yalnızca GLCM + mRMR/SFS vs CNN (2.185 görüntülük sürümde eğitim, dış test); [A28] şekil + doku + mRMR/SFS vs CNN, ama 4 veri seti karışık, görüntüler rastgele bölünmüş, BUS-BRA'ya ayrı sonuç yok. **Bizim farkımız (son hali):** herkese açık BUS-BRA'nın resmi hasta düzeyi foldları + mean ± std, şekil + doku öznitelikleri, fold içi özellik seçimi karşılaştırması, 4 aşamanın ayrı ayrı ölçülmesi. "İlk biz yaptık" denmez, "bildiğimiz kadarıyla" denir | literatur.md §0.3–0.4 |
+| Öznitelikler (S2) | Şekil öznitelikleri öncelikli; GLCM açıları ayrı tutulur. BUS-BRA'da da doğrulandı: SVM ile şekil F1 80.5, GLCM 63.7, LBP 40.3. C25: 5 morfolojik öznitelik AUC 0.942 > 4 doku 0.897; aday şekil öznitelikleri arasında depth-to-width ratio, orientation, dışbükey zarf/elips oranları olmalı | [C11], [C12], [C21], [A24], [C25] |
+| Ön işlem (S1, T6) | Kanıt zayıf; SRAD kenar korumada kötü → ham vs filtreli karşılaştırmamız boşluğu doldurur | [C6] |
+| Derin sınıflandırma (T4) | ROI kırpma güçlü biçimde destekleniyor; maskeyi ek kanal yapmak katkı sağlamıyor → ana model ROI üzerinde | [A13], [A4] |
+| Eşik ve raporlama | Duyarlılık testte düşebiliyor (0.90 → 0.773) → sens/spec her zaman raporlanır, eşik yalnızca validation'da (Youden) | [A4] |
+| Cihaz farkı (T7) | Cihaz bazında analiz zorunlu | [A16] |
+| HD95 | Piksel cinsinden (veri setinde piksel aralığı yok) | [A1] |
 
 ### Faz 1 — Veri edinme ve EDA
 - [x] BUS-BRA indirildi → `C:/data/BUSBRA/BUSBRA`; §2 gerçek dosyalarla doğrulandı
@@ -318,6 +336,7 @@ Amaç: makalenin Giriş + İlgili Çalışmalar bölümü, yöntem seçimlerinin
 
 ### Faz 8 — Analiz ve karşılaştırma
 - [ ] Ana karşılaştırma tablosu, ROC, confusion matrix, istatistik testleri, alt grup analizi, hata analizi
+- [ ] **Cihaz bazında analiz (zorunlu):** her cihaz için duyarlılık, özgüllük ve malign kaçırma oranı. Literatürde cihaz-dışarıda-bırak senaryosunda konformal tahmin kümesinin malign kaçırma oranı Toshiba'da 0.244, GE'de 0.002–0.004 [A16] (normal modelin hata oranı değil). Toshiba 139, U-Systems 25 görüntü → küçük alt gruplar için güven aralığı verilir
 
 ### Faz 9 — Makale + sunum
 - [ ] Makale (bkz. [reports/makale/MAKALE_KURALLARI.md](reports/makale/MAKALE_KURALLARI.md))
@@ -350,13 +369,13 @@ GPU süresi (~40 saat → ~8–10 saat):
 1. [ ] Denemede elenen derin modelleri de 5 fold koşmak (karşılaştırma tablosu büyür)
 2. [ ] Cetvel / + işareti / yazı temizleme (inpainting) ve "temiz vs ham" ablasyonu
 3. [ ] Attention U-Net; çok görevli (segmentasyon + sınıflandırma) model
-4. [ ] Grad-CAM / SHAP, alt grup analizi (cihaz, BI-RADS)
+4. [ ] Grad-CAM / SHAP, BI-RADS alt grup analizi (cihaz analizi artık T7'de zorunlu)
 5. [ ] Gradio demo
 
 ### 7.3 Genel öncelik
 
 **Zorunlu (notlanan):** 4 aşamanın her biri en az iki yöntemin karşılaştırmasıyla; segmentasyon (en az klasik + U-Net); klasik ML vs CNN karşılaştırması; confusion matrix + ROC + metrik tabloları; makale.
-**İyi olur:** Çok görevli model, ön-işlem ablasyonunun tamamı, SHAP/Grad-CAM, alt grup analizi, istatistik testleri.
+**İyi olur:** Çok görevli model, ön-işlem ablasyonunun tamamı, SHAP/Grad-CAM, BI-RADS alt grup analizi, istatistik testleri.
 **Bonus:** Gradio demo, transformer tabanlı model, cihazlar arası genelleme, pyradiomics.
 
 ---
@@ -404,3 +423,5 @@ GPU süresi (~40 saat → ~8–10 saat):
 | 2026-12-07 | Sıra: önce literatür taraması, sonra Faz 2 | Kıyas değerleri ve yöntem gerekçesi literatürden gelir |
 | 2026-12-08 | Faz 2 altyapısı Rua'nın `23cc51c` commit'i olarak kabul edildi; API adları (`classification_metrics`, `ID`, `pred_masks/<deney>/fold_N`) sözleşme oldu | İnceleme: doğru, 4 küçük eksik T1'e |
 | 2026-12-08 | Kod: Taha + Semih + Rua paralel, özellik branch'leri + PR; Mesut + Murat makale | Ekip kararı; bağımlılıklar dosya sözleşmeleriyle çözülür (§1.2–1.3) |
+| 2026-12-08 | Literatür sonucu: S2'de şekil öznitelikleri öncelikli ve GLCM açıları ayrı; cihaz bazında analiz zorunlu (T7) | Şekil en güçlü grup [C11, C12, C21, A24]; cihaz kayması belirgin [A16] |
+| 2026-12-08 | Literatür kapandı: A1 sayıları PDF'le teyit edildi, A28 eklendi, katkı iddiası son haline geldi | A1'in sınıflandırma temel modeli uzman maskesi + dikey yansıtma kullanıyor → bizim sonuçlarla kıyas bu farkla yazılır |
