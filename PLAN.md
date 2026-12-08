@@ -72,7 +72,7 @@
 | # | Branch | Ne yapar | Dış bağımlılık |
 |---|---|---|---|
 | T1 | `taha/faz2-eksikler` | Rua'nın Faz 2'sindeki 4 eksik: test düzeltmesi, HD95 NaN, `youden_threshold`, letterbox + augmentasyon dönüşümleri. **İlk birleştirilen PR** | — |
-| T3 | `taha/segmentasyon` | Eğitim döngüsü + U-Net vs DeepLabV3+ (fold 0 deneme → 5 fold), out-of-fold tahmin maskeleri, overlay figürleri | — |
+| T3 | `taha/segmentasyon` | Eğitim döngüsü + U-Net vs DeepLabV3+ (fold 1 deneme, yalnızca validation → 5 fold), out-of-fold tahmin maskeleri, overlay figürleri | — |
 | T4 | `taha/derin-siniflandirma` | CNN (tüm görüntü / ROI), Grad-CAM, `predictions.csv` | — |
 | T5 | `taha/cnn-oznitelik` | CNN öznitelikleri (`cnn_<model>.parquet`) + tahmin maskeleriyle el yapımı öznitelikler (S2'nin kodu, `pred_<model>` maskeleriyle) | S2 kodu (o zamana hazır olur) |
 | T6 | `taha/onislem-ablasyon` | En iyi seg + CNN modelini S1 filtreleriyle yeniden koşmak (ham vs filtreli) | S1 (o zamana hazır olur) |
@@ -317,7 +317,6 @@ Amaç: makalenin Giriş + İlgili Çalışmalar bölümü, yöntem seçimlerinin
 - [ ] Görsel karşılaştırma figürü; ablasyon (Faz 5–6 sonuçlarıyla birlikte)
 
 ### Faz 4 — Segmentasyon
-- [ ] Klasik segmentasyon 5 fold sonuçları
 - [ ] U-Net ailesi 5 fold; **out-of-fold tahmin maskeleri** `data/processed/pred_masks/`
 - [ ] Dice/IoU/HD95 tablosu + örnek overlay figürleri
 
@@ -360,21 +359,22 @@ Her notlanan aşamada **2 yöntem** karşılaştırılır:
 | Sınıflandırma | Klasik (SVM, RF) | Derin (CNN) |
 
 GPU süresi (~40 saat → ~8–10 saat):
-1. **Deneme:** Derin modeller yalnızca **fold 0**'da eğitilir → model ve ayar seçimi. Bu sayılar makaleye girmez.
+1. **Deneme:** Derin modeller yalnızca **fold 1**'de eğitilir → model ve ayar seçimi **yalnızca validation sonucuna göre** (`--trial`: test foldu hiç değerlendirilmez, çünkü fold 1'in testi kesin sonuca girer). Bu sayılar makaleye girmez.
 2. **Kesin sonuç:** Seçilen modeller (2 segmentasyon + 1 derin sınıflandırma) **5 fold** koşar → makaledeki sayılar (mean ± std).
 3. **Klasik yöntemler** her zaman 5 fold (dakikalar sürer).
 
 ### 7.2 Zaman kalırsa (öncelik sırasıyla)
 
 1. [ ] Denemede elenen derin modelleri de 5 fold koşmak (karşılaştırma tablosu büyür)
-2. [ ] Cetvel / + işareti / yazı temizleme (inpainting) ve "temiz vs ham" ablasyonu
-3. [ ] Attention U-Net; çok görevli (segmentasyon + sınıflandırma) model
-4. [ ] Grad-CAM / SHAP, BI-RADS alt grup analizi (cihaz analizi artık T7'de zorunlu)
-5. [ ] Gradio demo
+2. [ ] Klasik segmentasyon (Otsu/watershed) — derin modellerle kıyas için (2026-12-08'de zorunlu listeden çıkarıldı: segmentasyon ayrı notlanmıyor, maskeleri sonraki aşamalarda kullanılmayacak)
+3. [ ] Cetvel / + işareti / yazı temizleme (inpainting) ve "temiz vs ham" ablasyonu
+4. [ ] Attention U-Net; çok görevli (segmentasyon + sınıflandırma) model
+5. [ ] Grad-CAM / SHAP, BI-RADS alt grup analizi (cihaz analizi artık T7'de zorunlu)
+6. [ ] Gradio demo
 
 ### 7.3 Genel öncelik
 
-**Zorunlu (notlanan):** 4 aşamanın her biri en az iki yöntemin karşılaştırmasıyla; segmentasyon (en az klasik + U-Net); klasik ML vs CNN karşılaştırması; confusion matrix + ROC + metrik tabloları; makale.
+**Zorunlu (notlanan):** 4 aşamanın her biri en az iki yöntemin karşılaştırmasıyla; segmentasyon (U-Net vs DeepLabV3+; klasik segmentasyon §7.2'de); klasik ML vs CNN karşılaştırması; confusion matrix + ROC + metrik tabloları; makale.
 **İyi olur:** Çok görevli model, ön-işlem ablasyonunun tamamı, SHAP/Grad-CAM, BI-RADS alt grup analizi, istatistik testleri.
 **Bonus:** Gradio demo, transformer tabanlı model, cihazlar arası genelleme, pyradiomics.
 

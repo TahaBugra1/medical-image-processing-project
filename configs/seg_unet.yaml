@@ -1,13 +1,11 @@
-# Örnek segmentasyon deneyi (S1). Değerler PLAN.md §3.4'e göre başlangıç noktasıdır.
+# T3 segmentasyon: U-Net (ResNet34, ImageNet). Komut: python -m busbra.train --config configs/seg_unet.yaml --fold N [--trial]
 experiment: seg_unet_r34
 task: segmentation          # segmentation | classification | multitask
 seed: 42
 data:
-  root: C:/data/BUSBRA/BUSBRA  # OneDrive dışında (PLAN.md §2)
-  folds_file: 5-fold-cv.csv # Faz 1'de gerçek dosya adıyla doğrulanacak
   val_fraction: 0.15        # eğitim foldlarından hasta düzeyinde
   image_size: 256
-  preprocessing: none       # none | clahe | srad | stack3
+  preprocessing: none       # şimdilik yalnızca none bağlı (T2 ön işleme sonra)
 augment:                    # busbra.data.transforms.DEFAULT_AUGMENT; dikey flip yok (CLAUDE.md kural 6)
   hflip_p: 0.5
   affine_p: 0.5
