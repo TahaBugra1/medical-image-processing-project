@@ -327,6 +327,8 @@ Amaç: makalenin Giriş + İlgili Çalışmalar bölümü, yöntem seçimlerinin
 
 Literatürdeki resmi fold sonuçlarıyla tutarlı (A2: U-Net 0.9007 ± 0.0060, DeepLabV3+ 0.8990 ± 0.0076). Başarısız örnekler: model lezyon yerine başka bir hipoekoik yapıyı işaretliyor ya da hiç maske üretmiyor (U-Net 7, DeepLabV3+ 6 görüntüde Dice = 0); 13 görüntü iki modelde de başarısız. Başarısızların malign oranı tüm veriden yüksek (U-Net 0.48, DeepLabV3+ 0.41; tümü 0.32), küçük sayı. İki model arası anlamlılık testi T7'de (Wilcoxon).
 
+Notlar: (1) T6 için — segmentasyon eğitim kodu (`busbra.train`) şu an yalnızca `data.preprocessing: none` kabul ediyor, başka değerde hata veriyor; S1 filtreleri T6'da buraya bağlanmalı. (2) Makale için — cosine öğrenme hızı 100 epoch'a göre ayarlı, erken durdurma ~40. epoch'ta bitirdiği için öğrenme hızı neredeyse hiç azalmadı (sonuçları geçersiz kılmaz; hakem sorarsa bilinmeli).
+
 ### Faz 5 — Özellik çıkarımı
 - [ ] El yapımı öznitelikler (uzman maskesi ile başla, tahmin maskesi gelince tekrar)
 - [ ] Derin öznitelikler (ROI)
