@@ -63,6 +63,13 @@ app/            Gradio demo
 7. **Ham veri değiştirilmez.** Her dönüşüm kodla, tekrar üretilebilir şekilde yapılır.
 8. **Tekrar üretilebilirlik:** Her run seed, config, git commit hash ve ortam bilgisini `outputs/<run_id>/` altına kaydeder.
 
+## Çalışma akışı (Claude için)
+
+- İlerleme durumu: PLAN.md en üstteki **"Şu an neredeyiz?"** kutusu. Her oturum başında oku, iş bitince güncelle.
+- Uygun superpowers skill'leri **sorulmadan** kullanılır: her faz brainstorming → writing-plans → executing-plans + TDD → verification-before-completion → requesting-code-review. Hata çıkarsa systematic-debugging.
+- Paralel yürütülebilen işler (ör. konu başlığına bölünmüş literatür taraması) subagent'lara verilebilir; son kararı ve doğrulamayı Claude yapar.
+- Git: Claude commit/push **yapmaz**; kullanıcıya kısa bir commit mesajı önerir.
+
 ## Kod konvansiyonları
 
 - Kod, değişken ve fonksiyon adları **İngilizce**; dokümanlar, rapor ve commit açıklamaları **Türkçe** olabilir.

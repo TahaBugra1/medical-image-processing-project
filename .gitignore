@@ -50,3 +50,11 @@ desktop.ini
 *.out
 *.bbl
 *.blg
+
+# Dökümantasyon
+docs/gorev_dagilimi.pdf
+# Superpowers çalışma dosyaları (yalnızca yerelde)
+docs/superpowers/
+.superpowers/
+# Telifli makale PDF'leri (yalnızca yerelde)
+data/papers/

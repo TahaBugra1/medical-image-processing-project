@@ -14,6 +14,7 @@ from typing import Any, Mapping, Sequence
 
 import numpy as np
 import pandas as pd
+from scipy import stats
 import torch
 import yaml
 
@@ -133,23 +134,35 @@ def save_run_results(
 
 
 def aggregate_fold_metrics(fold_metrics: Sequence[Mapping[str, Any]]) -> pd.DataFrame:
-    """Compute mean, sample standard deviation, and valid-fold count per metric."""
+    """Mean, sample standard deviation, t-based 95% CI and valid-fold count per numeric metric.
+
+    Text fields (e.g. ``gpu``, ``smp_version``) are run metadata, not metrics, and are skipped.
+    """
     if not fold_metrics:
         raise ValueError("At least one fold metrics mapping is required.")
     metric_names = sorted({key for fold in fold_metrics for key in fold})
     rows = []
     for name in metric_names:
+        present = [fold[name] for fold in fold_metrics if name in fold]
+        if all(isinstance(value, str) for value in present):
+            continue
         values = pd.to_numeric(
             pd.Series([fold.get(name, np.nan) for fold in fold_metrics]),
             errors="coerce",
         )
         values = values.replace([np.inf, -np.inf], np.nan).dropna()
+        n = len(values)
+        mean = float(values.mean()) if n else math.nan
+        std = float(values.std(ddof=1)) if n > 1 else math.nan
+        half_width = float(stats.t.ppf(0.975, n - 1)) * std / math.sqrt(n) if n > 1 else math.nan
         rows.append(
             {
                 "metric": name,
-                "mean": float(values.mean()) if len(values) else math.nan,
-                "std": float(values.std(ddof=1)) if len(values) > 1 else math.nan,
-                "n_folds": int(len(values)),
+                "mean": mean,
+                "std": std,
+                "ci95_low": mean - half_width,
+                "ci95_high": mean + half_width,
+                "n_folds": int(n),
             }
         )
     return pd.DataFrame(rows)

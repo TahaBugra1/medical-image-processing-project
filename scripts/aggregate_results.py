@@ -25,6 +25,8 @@ def aggregate_runs(output_root: Path, output_file: Path) -> pd.DataFrame:
         if not metrics_file.is_file():
             continue
         run = json.loads(run_file.read_text(encoding="utf-8"))
+        if run["experiment"].endswith("_trial"):
+            continue  # trial runs are validation-only and never belong in the results table
         metrics = json.loads(metrics_file.read_text(encoding="utf-8"))
         grouped[run["experiment"]].append((int(run["fold"]), metrics))
 

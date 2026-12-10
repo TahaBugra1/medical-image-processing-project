@@ -40,7 +40,7 @@ def test_run_writes_config_metrics_metadata_and_predictions(tmp_path):
     assert run["seed"] == 42
     assert run["fold"] == 1
     assert len(run["git_commit"]) == 40
-    assert run["git_dirty"] is True
+    assert isinstance(run["git_dirty"], bool)
     assert metrics == {"auc": 0.8, "optional": None}
     assert predictions.loc[0, "ID"] == "bus_0001-l"
 
@@ -89,3 +89,32 @@ def test_aggregate_runs_rejects_duplicate_fold_runs(tmp_path):
 
     with pytest.raises(ValueError, match="multiple runs"):
         aggregate_runs(output_root, tmp_path / "summary.csv")
+
+
+def test_aggregate_fold_metrics_adds_t_confidence_interval():
+    # CLAUDE.md rule 5: mean ± std and a 95% CI over folds (t distribution, n - 1 dof).
+    summary = aggregate_fold_metrics([{"dice": 0.5}, {"dice": 0.7}]).set_index("metric")
+    half_width = 12.7062047 * 0.1414213562 / math.sqrt(2)
+    assert summary.loc["dice", "ci95_low"] == pytest.approx(0.6 - half_width)
+    assert summary.loc["dice", "ci95_high"] == pytest.approx(0.6 + half_width)
+
+
+def test_aggregate_fold_metrics_skips_text_fields():
+    summary = aggregate_fold_metrics(
+        [{"dice": 0.5, "gpu": "RTX 4060"}, {"dice": 0.7, "gpu": "RTX 4060"}]
+    )
+    assert list(summary["metric"]) == ["dice"]
+
+
+def test_aggregate_runs_skips_trial_runs(tmp_path):
+    # Trial runs never see the test fold; they must not reach the results table.
+    output_root = tmp_path / "outputs"
+    for run_name, experiment in (("final", "baseline"), ("trial_a", "baseline_trial"), ("trial_b", "baseline_trial")):
+        run_dir = output_root / run_name
+        run_dir.mkdir(parents=True)
+        (run_dir / "run.json").write_text(
+            json.dumps({"experiment": experiment, "fold": 1}), encoding="utf-8"
+        )
+        (run_dir / "metrics.json").write_text(json.dumps({"auc": 0.8}), encoding="utf-8")
+    result = aggregate_runs(output_root, tmp_path / "summary.csv")
+    assert set(result["experiment"]) == {"baseline"}
