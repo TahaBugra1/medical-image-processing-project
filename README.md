@@ -59,6 +59,68 @@ ikili tahmin maskeleri `pred_masks/<deney>/fold_N/*.png`, özellik tabloları
 `features/*.parquet`, görüntü başına tahminler `predictions/<deney>/fold_N.csv`
 altında tutulur. Var olan çıktılar varsayılan olarak ezilmez.
 
+Klasik sınıflandırma için ilk fold baseline'ı:
+
+```powershell
+python scripts/run_classical.py --model logistic_regression --fold 1
+```
+
+Komut, `configs/classical.yaml` ayarlarını kullanır; özellik önbelleği yoksa
+uzman maskelerinden EDA özelliklerini `data/processed/lesion_stats.parquet`
+dosyasına çıkarır. İç CV hasta grupludur, eşik validation kümesinde seçilir ve
+test fold'u yalnızca son değerlendirmede kullanılır. Her çalışmanın metrikleri
+ve tahminleri `outputs/` altına kaydedilir.
+
+R1 ve R2 deney adları öznitelik setini içerir. Örneğin EDA tablosu
+`classical_eda_svm`, `handcrafted_expert.parquet` ise
+`classical_expert_svm` adını üretir. Her koşunun `config.yaml` dosyası
+kullanılan Parquet yolunu ve dosyanın SHA-256 değerini kaydeder.
+
+Özellik seçimi matrisinden önce tek hücreyle doğrula:
+
+```powershell
+python scripts/run_selection_matrix.py --method anova --k 5 --model logistic_regression --fold 1
+```
+
+Seçim algoritmaları ve boyutlar `configs/feature_selection.yaml` içinde
+tanımlıdır. `k=all` için model başına bir seçimsiz koşu ve yalnızca sıfırdan
+farklı katsayıları kullanan bir LASSO koşusu yapılır. Matris komutu tekrar
+çalıştırıldığında aynı öznitelik hash’i ve ayarlarla tamamlanmış fold’ları atlar.
+
+Beş fold tamamlandığında aşağıdaki komut karşılaştırma, seçim kararlılığı ve
+validation AUC sıralaması tablolarını üretir. Yalnızca sıralamayı güncellemek
+için `--validation-only` ekleyin.
+
+```powershell
+python scripts/summarize_feature_selection.py
+```
+
+### Uzman maskeleriyle R1 ve R2
+
+Aşağıdaki komut, orijinal çözünürlükteki görüntülerden ve uzman maskelerinden
+`data/processed/features/handcrafted_expert_rua.parquet` tablosunu üretir.
+Her satır bir görüntünün `ID` değerini ve sayısal özelliklerini içerir.
+
+```powershell
+python scripts/extract_handcrafted.py
+```
+
+| Grup | Hesaplama |
+|---|---|
+| Şekil | Alan ve çevre piksel cinsinden ölçülür. Dairesellik `4π × alan / çevre²`, kenar düzensizliği ise çevrenin dışbükey çevreye oranıdır. |
+| Yoğunluk | Maske içindeki pikseller [0, 1] aralığına çevrilir. Ortalama, standart sapma, çarpıklık, aşırı basıklık, Shannon entropisi ve beş yüzdelik hesaplanır. |
+| Doku | GLCM için 16 gri seviye, 1 ve 2 piksel mesafe ve dört yön kullanılır. Yalnızca iki ucu da maskede olan piksel çiftleri sayılır. Uniform LBP histogramları `(P=8, R=1)` ve `(P=16, R=2)` için alanla normalize edilir. |
+| Akustik ve kenar | Arka bölge ortalaması aynı derinlikteki yan bölgelerin ortalamasına bölünür. Ayrıca 5 piksellik maske dışı halka ile lezyon arasındaki yoğunluk farkı ve maske sınırındaki ortalama Sobel gradyanı ölçülür. |
+
+Tabloyu aşağıdaki gibi açıkça verip deney çıktılarını yeni bir dizine yazın.
+R2 komutunda yöntem, özellik sayısı, model ve fold filtreleri isteğe bağlıdır.
+
+```powershell
+$features = 'data/processed/features/handcrafted_expert_rua.parquet'
+python scripts/run_classical.py --features $features --model logistic_regression --fold 1 --output-root outputs/expert_example/r1
+python scripts/run_selection_matrix.py --features $features --method anova --k 5 --model logistic_regression --fold 1 --output-root outputs/expert_example/r2
+```
+
 ## Atıf
 
 W. Gómez-Flores, M. J. Gregorio-Calas, W. C. de Albuquerque Pereira, "BUS-BRA: A breast ultrasound dataset for assessing computer-aided diagnosis systems," *Medical Physics*, 2024.
