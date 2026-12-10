@@ -125,12 +125,13 @@ def save_run_results(
     run_dir = Path(run_dir)
     if not (run_dir / "run.json").is_file() or not (run_dir / "config.yaml").is_file():
         raise FileNotFoundError(f"{run_dir} is not an initialized experiment run.")
+    prediction_frame = predictions if isinstance(predictions, pd.DataFrame) else pd.DataFrame(predictions)
+    prediction_frame.to_csv(run_dir / "predictions.csv", index=False)
+    # metrics.json is written last: its presence marks a fully finished fold.
     (run_dir / "metrics.json").write_text(
         json.dumps(_json_safe(metrics), indent=2, ensure_ascii=False, allow_nan=False),
         encoding="utf-8",
     )
-    prediction_frame = predictions if isinstance(predictions, pd.DataFrame) else pd.DataFrame(predictions)
-    prediction_frame.to_csv(run_dir / "predictions.csv", index=False)
 
 
 def aggregate_fold_metrics(fold_metrics: Sequence[Mapping[str, Any]]) -> pd.DataFrame:
