@@ -7,8 +7,8 @@
 
 | | |
 |---|---|
-| **Bitti** | Faz 0, Faz 1 (veri + EDA), Faz 0.5 literatür (Claude + Manus birleşik + PDF turu, 116 kaynak), Faz 2 altyapısı (Rua) + T1 eksikleri (PR #2, CI testleri) |
-| **Şimdi** | **T3 — segmentasyon** (Taha): eğitim döngüsü + U-Net vs DeepLabV3+. Paralelde: Semih S1/S2, Rua R1/R2, Mesut + Murat makale |
+| **Bitti** | Faz 0, Faz 1 (veri + EDA), Faz 0.5 literatür (Claude + Manus birleşik + PDF turu, 116 kaynak), Faz 2 altyapısı (Rua) + T1 eksikleri (PR #2, CI testleri), **T3 segmentasyon** (U-Net 0.897 ± 0.007, DeepLabV3+ 0.897 ± 0.006 Dice; 5 fold) |
+| **Şimdi** | **T4 — derin sınıflandırma** (Taha). Paralelde: Semih S1/S2, Rua R1/R2, Mesut + Murat makale |
 | **Bekleyen** | Teslim tarihi |
 | **Çalışma modu** | ⏱ **Zaman kısıtlı** → §7.1 protokolü geçerli. Zaman kalırsa §7.2 listesi sırayla yapılır. |
 
@@ -72,7 +72,7 @@
 | # | Branch | Ne yapar | Dış bağımlılık |
 |---|---|---|---|
 | T1 | `taha/faz2-eksikler` | Rua'nın Faz 2'sindeki 4 eksik: test düzeltmesi, HD95 NaN, `youden_threshold`, letterbox + augmentasyon dönüşümleri. **İlk birleştirilen PR** | — |
-| T3 | `taha/segmentasyon` | Eğitim döngüsü + U-Net vs DeepLabV3+ (fold 0 deneme → 5 fold), out-of-fold tahmin maskeleri, overlay figürleri | — |
+| T3 | `taha/segmentasyon` | Eğitim döngüsü + U-Net vs DeepLabV3+ (fold 1 deneme, yalnızca validation → 5 fold), out-of-fold tahmin maskeleri, overlay figürleri | — |
 | T4 | `taha/derin-siniflandirma` | CNN (tüm görüntü / ROI), Grad-CAM, `predictions.csv` | — |
 | T5 | `taha/cnn-oznitelik` | CNN öznitelikleri (`cnn_<model>.parquet`) + tahmin maskeleriyle el yapımı öznitelikler (S2'nin kodu, `pred_<model>` maskeleriyle) | S2 kodu (o zamana hazır olur) |
 | T6 | `taha/onislem-ablasyon` | En iyi seg + CNN modelini S1 filtreleriyle yeniden koşmak (ham vs filtreli) | S1 (o zamana hazır olur) |
@@ -316,10 +316,16 @@ Amaç: makalenin Giriş + İlgili Çalışmalar bölümü, yöntem seçimlerinin
 - [ ] Filtreler + kontrast + ROI kırpma modülü (`src/busbra/preprocessing/`)
 - [ ] Görsel karşılaştırma figürü; ablasyon (Faz 5–6 sonuçlarıyla birlikte)
 
-### Faz 4 — Segmentasyon
-- [ ] Klasik segmentasyon 5 fold sonuçları
-- [ ] U-Net ailesi 5 fold; **out-of-fold tahmin maskeleri** `data/processed/pred_masks/`
-- [ ] Dice/IoU/HD95 tablosu + örnek overlay figürleri
+### Faz 4 — Segmentasyon `[x] bitti (2026-12-09, commit 222a2b7)`
+- [x] U-Net (ResNet34) ve DeepLabV3+ (ResNet34) 5 fold; **out-of-fold tahmin maskeleri** `data/processed/pred_masks/seg_unet_r34/`, `.../seg_deeplabv3plus_r34/` (1875 görüntü)
+- [x] Tablo [aggregated_metrics.csv](reports/tables/aggregated_metrics.csv) (mean, std, %95 GA, 5 fold) + overlay figürleri [U-Net](reports/figures/seg_overlay_seg_unet_r34.png), [DeepLabV3+](reports/figures/seg_overlay_seg_deeplabv3plus_r34.png)
+
+| Model | Dice | IoU | HD95 (px) | Dice < 0.5 | Val Dice |
+|---|---|---|---|---|---|
+| U-Net | 0.8974 ± 0.0067 | 0.8266 ± 0.0085 | 13.95 ± 0.95 | %1.4 (27/1875) | 0.8981 |
+| DeepLabV3+ | 0.8970 ± 0.0056 | 0.8249 ± 0.0069 | 13.77 ± 0.95 | %1.2 (22/1875) | 0.8993 |
+
+Literatürdeki resmi fold sonuçlarıyla tutarlı (A2: U-Net 0.9007 ± 0.0060, DeepLabV3+ 0.8990 ± 0.0076). Başarısız örnekler: model lezyon yerine başka bir hipoekoik yapıyı işaretliyor ya da hiç maske üretmiyor (U-Net 7, DeepLabV3+ 6 görüntüde Dice = 0); 13 görüntü iki modelde de başarısız. Başarısızların malign oranı tüm veriden yüksek (U-Net 0.48, DeepLabV3+ 0.41; tümü 0.32), küçük sayı. İki model arası anlamlılık testi T7'de (Wilcoxon).
 
 ### Faz 5 — Özellik çıkarımı
 - [ ] El yapımı öznitelikler (uzman maskesi ile başla, tahmin maskesi gelince tekrar)
@@ -360,21 +366,22 @@ Her notlanan aşamada **2 yöntem** karşılaştırılır:
 | Sınıflandırma | Klasik (SVM, RF) | Derin (CNN) |
 
 GPU süresi (~40 saat → ~8–10 saat):
-1. **Deneme:** Derin modeller yalnızca **fold 0**'da eğitilir → model ve ayar seçimi. Bu sayılar makaleye girmez.
+1. **Deneme:** Derin modeller yalnızca **fold 1**'de eğitilir → model ve ayar seçimi **yalnızca validation sonucuna göre** (`--trial`: test foldu hiç değerlendirilmez, çünkü fold 1'in testi kesin sonuca girer). Bu sayılar makaleye girmez.
 2. **Kesin sonuç:** Seçilen modeller (2 segmentasyon + 1 derin sınıflandırma) **5 fold** koşar → makaledeki sayılar (mean ± std).
 3. **Klasik yöntemler** her zaman 5 fold (dakikalar sürer).
 
 ### 7.2 Zaman kalırsa (öncelik sırasıyla)
 
 1. [ ] Denemede elenen derin modelleri de 5 fold koşmak (karşılaştırma tablosu büyür)
-2. [ ] Cetvel / + işareti / yazı temizleme (inpainting) ve "temiz vs ham" ablasyonu
-3. [ ] Attention U-Net; çok görevli (segmentasyon + sınıflandırma) model
-4. [ ] Grad-CAM / SHAP, BI-RADS alt grup analizi (cihaz analizi artık T7'de zorunlu)
-5. [ ] Gradio demo
+2. [ ] Klasik segmentasyon (Otsu/watershed) — derin modellerle kıyas için (2026-12-08'de zorunlu listeden çıkarıldı: segmentasyon ayrı notlanmıyor, maskeleri sonraki aşamalarda kullanılmayacak)
+3. [ ] Cetvel / + işareti / yazı temizleme (inpainting) ve "temiz vs ham" ablasyonu
+4. [ ] Attention U-Net; çok görevli (segmentasyon + sınıflandırma) model
+5. [ ] Grad-CAM / SHAP, BI-RADS alt grup analizi (cihaz analizi artık T7'de zorunlu)
+6. [ ] Gradio demo
 
 ### 7.3 Genel öncelik
 
-**Zorunlu (notlanan):** 4 aşamanın her biri en az iki yöntemin karşılaştırmasıyla; segmentasyon (en az klasik + U-Net); klasik ML vs CNN karşılaştırması; confusion matrix + ROC + metrik tabloları; makale.
+**Zorunlu (notlanan):** 4 aşamanın her biri en az iki yöntemin karşılaştırmasıyla; segmentasyon (U-Net vs DeepLabV3+; klasik segmentasyon §7.2'de); klasik ML vs CNN karşılaştırması; confusion matrix + ROC + metrik tabloları; makale.
 **İyi olur:** Çok görevli model, ön-işlem ablasyonunun tamamı, SHAP/Grad-CAM, BI-RADS alt grup analizi, istatistik testleri.
 **Bonus:** Gradio demo, transformer tabanlı model, cihazlar arası genelleme, pyradiomics.
 
@@ -425,3 +432,6 @@ GPU süresi (~40 saat → ~8–10 saat):
 | 2026-12-08 | Kod: Taha + Semih + Rua paralel, özellik branch'leri + PR; Mesut + Murat makale | Ekip kararı; bağımlılıklar dosya sözleşmeleriyle çözülür (§1.2–1.3) |
 | 2026-12-08 | Literatür sonucu: S2'de şekil öznitelikleri öncelikli ve GLCM açıları ayrı; cihaz bazında analiz zorunlu (T7) | Şekil en güçlü grup [C11, C12, C21, A24]; cihaz kayması belirgin [A16] |
 | 2026-12-08 | Literatür kapandı: A1 sayıları PDF'le teyit edildi, A28 eklendi, katkı iddiası son haline geldi | A1'in sınıflandırma temel modeli uzman maskesi + dikey yansıtma kullanıyor → bizim sonuçlarla kıyas bu farkla yazılır |
+| 2026-12-08 | T3 modelleri: U-Net ve DeepLabV3+ (ResNet34, ImageNet); klasik segmentasyon §7.2'ye | §7.1 aşama başına 2 yöntem; transfer öğrenme literatürde standart |
+| 2026-12-09 | T5 tahmin maskeleri **DeepLabV3+** (`pred_seg_deeplabv3plus_r34`) | Önceden belirlenen kural: ortalama val Dice (0.8993 vs 0.8981). Test Dice'ları pratikte aynı (0.8970 vs 0.8974) |
+| 2026-12-09 | Sonuç tablolarında %95 GA t-dağılımıyla (5 fold, 4 sd); `_trial` koşuları tabloya girmez | CLAUDE.md kural 5; deneme koşuları test foldunu görmez |
