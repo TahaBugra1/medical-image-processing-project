@@ -4,9 +4,9 @@ from busbra.classical.runner import (
     build_pipeline,
     feature_columns,
     run_classical_fold,
-    youden_threshold,
 )
 from busbra.classical.selection import MRMRSelector, build_selector
+from busbra.metrics import youden_threshold
 
 __all__ = [
     "build_pipeline",

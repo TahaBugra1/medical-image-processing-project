@@ -1,11 +1,13 @@
 import sys
+from hashlib import sha256
 
 import numpy as np
 import pandas as pd
 import pytest
 import yaml
 
-from busbra.classical.runner import feature_columns, run_classical_fold, youden_threshold
+from busbra.classical.features import load_classical_features
+from busbra.classical.runner import feature_columns, run_classical_fold
 from scripts import run_classical, run_selection_matrix
 
 
@@ -60,27 +62,28 @@ def test_feature_columns_excludes_targets_and_patient_metadata():
     assert feature_columns(features) == ["shape_signal"]
 
 
-def test_youden_threshold_requires_both_classes_and_finite_scores():
-    assert youden_threshold([0, 0, 1, 1], [0.1, 0.4, 0.6, 0.9]) == pytest.approx(0.6)
-
-    with pytest.raises(ValueError, match="both binary classes"):
-        youden_threshold([0, 0], [0.1, 0.2])
-    with pytest.raises(ValueError, match="finite"):
-        youden_threshold([0, 1], [0.1, np.inf])
+def test_feature_columns_excludes_image_level_descriptors():
+    columns = ["img_h", "img_w", "img_mean", "centroid_x", "centroid_y", "lesion_area"]
+    assert feature_columns(pd.DataFrame([[10] * len(columns)], columns=columns)) == ["lesion_area"]
 
 
 def test_run_classical_fold_writes_patient_safe_fold_results(tmp_path):
     features, metadata = _classification_data()
+    path = tmp_path / "handcrafted_expert.parquet"
+    features.to_parquet(path, index=False)
+    features, source = load_classical_features("unused.parquet", path, tmp_path, metadata)
     result = run_classical_fold(
         features,
         metadata,
         fold=1,
         model_name="logistic_regression",
-        estimator_options={"class_weight": "balanced", "max_iter": 1000},
+        estimator_options={"class_weight": "balanced", "max_iter": 1000, "random_state": 42},
         param_grid={"C": [1.0]},
         val_fraction=0.2,
         inner_splits=2,
+        seed=19,
         output_root=tmp_path,
+        feature_source=source,
     )
 
     run_dir = result["run_dir"]
@@ -95,3 +98,7 @@ def test_run_classical_fold_writes_patient_safe_fold_results(tmp_path):
     run_config = yaml.safe_load((run_dir / "config.yaml").read_text(encoding="utf-8"))
     assert "BIRADS" not in run_config["feature_columns"]
     assert run_config["validation_auc"] > 0.9
+    assert run_config["feature_path"] == path.resolve().as_posix()
+    assert run_config["feature_sha256"] == sha256(path.read_bytes()).hexdigest()
+    assert run_config["estimator_options"]["random_state"] == 19
+    assert "_classical_expert_logistic_regression_f1" in run_dir.name

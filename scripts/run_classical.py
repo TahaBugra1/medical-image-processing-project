@@ -9,12 +9,11 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-import pandas as pd
 import yaml
 
+from busbra.classical.features import load_classical_features
 from busbra.classical.runner import run_classical_fold
 from busbra.data.meta import load_metadata
-from busbra.eda import compute_lesion_stats
 from busbra.experiment import OUTPUTS_DIR
 from busbra.paths import PROJECT_ROOT, data_root
 
@@ -38,26 +37,15 @@ def main() -> int:
     root = data_root()
     metadata = load_metadata(root)
 
-    feature_path = args.features
-    if feature_path is None:
-        feature_path = Path(config["features"])
-        if not feature_path.is_absolute():
-            feature_path = PROJECT_ROOT / feature_path
-    if args.features is not None or feature_path.is_file():
-        feature_table = pd.read_parquet(feature_path)
-    else:
-        feature_table = compute_lesion_stats(root, metadata, cache=feature_path)
+    feature_table, feature_source = load_classical_features(config["features"], args.features, root, metadata)
 
     model_config = config["models"][model_name]
-    estimator_options = dict(model_config.get("options", {}))
-    if model_name != "knn":
-        estimator_options.setdefault("random_state", int(config["seed"]))
     result = run_classical_fold(
         feature_table,
         metadata,
         fold=fold,
         model_name=model_name,
-        estimator_options=estimator_options,
+        estimator_options=model_config.get("options", {}),
         param_grid=model_config.get("grid", {}),
         seed=int(config["seed"]),
         val_fraction=float(config["val_fraction"]),
@@ -65,6 +53,7 @@ def main() -> int:
         select_k=config.get("select_k"),
         n_jobs=int(config["n_jobs"]),
         output_root=args.output_root or OUTPUTS_DIR,
+        feature_source=feature_source,
     )
     print(f"fold={fold} model={model_name} threshold={result['threshold']:.6g}")
     print(f"best_params={result['best_params']}")

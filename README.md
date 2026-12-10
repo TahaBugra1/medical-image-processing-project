@@ -71,6 +71,11 @@ dosyasına çıkarır. İç CV hasta grupludur, eşik validation kümesinde seç
 test fold'u yalnızca son değerlendirmede kullanılır. Her çalışmanın metrikleri
 ve tahminleri `outputs/` altına kaydedilir.
 
+R1 ve R2 deney adları öznitelik setini içerir. Örneğin EDA tablosu
+`classical_eda_svm`, `handcrafted_expert.parquet` ise
+`classical_expert_svm` adını üretir. Her koşunun `config.yaml` dosyası
+kullanılan Parquet yolunu ve dosyanın SHA-256 değerini kaydeder.
+
 Özellik seçimi matrisinden önce tek hücreyle doğrula:
 
 ```powershell
@@ -78,8 +83,13 @@ python scripts/run_selection_matrix.py --method anova --k 5 --model logistic_reg
 ```
 
 Seçim algoritmaları ve boyutlar `configs/feature_selection.yaml` içinde
-tanımlıdır. Filtreleri kaldırmak yapılandırılmış tam matrisi çalıştırır; tamamlanan
-R2 koşularını karşılaştırmak ve foldlar arası seçim kararlılığını raporlamak için:
+tanımlıdır. `k=all` için model başına bir seçimsiz koşu ve yalnızca sıfırdan
+farklı katsayıları kullanan bir LASSO koşusu yapılır. Matris komutu tekrar
+çalıştırıldığında aynı öznitelik hash’i ve ayarlarla tamamlanmış fold’ları atlar.
+
+Beş fold tamamlandığında aşağıdaki komut karşılaştırma, seçim kararlılığı ve
+validation AUC sıralaması tablolarını üretir. Yalnızca sıralamayı güncellemek
+için `--validation-only` ekleyin.
 
 ```powershell
 python scripts/summarize_feature_selection.py

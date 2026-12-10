@@ -139,7 +139,7 @@ def build_selector(
         return SelectFromModel(
             estimator=estimator,
             max_features=None if k == "all" else k,
-            threshold=-np.inf,
+            threshold=np.nextafter(0.0, 1.0) if k == "all" else -np.inf,
         )
     if method == "rf_importance":
         estimator = RandomForestClassifier(

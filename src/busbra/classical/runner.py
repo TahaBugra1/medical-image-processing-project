@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 
 import numpy as np
@@ -20,7 +21,8 @@ from sklearn.svm import SVC
 
 from busbra.data.splits import make_fold_split
 from busbra.experiment import OUTPUTS_DIR, create_run, save_run_results
-from busbra.metrics import classification_metrics
+from busbra.metrics import classification_metrics, youden_threshold
+from busbra.classical.features import FeatureSource
 from busbra.classical.selection import build_selector, selected_feature_names
 
 _NON_FEATURE_COLUMNS = {
@@ -46,6 +48,11 @@ _NON_FEATURE_COLUMNS = {
     "device",
     "width",
     "height",
+    "img_h",
+    "img_w",
+    "img_mean",
+    "centroid_x",
+    "centroid_y",
     "side",
     "bbox",
     "view",
@@ -69,27 +76,6 @@ def feature_columns(frame: pd.DataFrame) -> list[str]:
     if not columns:
         raise ValueError("Feature table contains no usable numeric feature columns.")
     return columns
-
-
-def youden_threshold(y_true: Sequence[int], y_score: Sequence[float]) -> float:
-    """Select the score threshold maximizing sensitivity + specificity - 1."""
-    from sklearn.metrics import roc_curve
-
-    truth = np.asarray(y_true)
-    scores = np.asarray(y_score, dtype=float)
-    if truth.ndim != 1 or scores.ndim != 1 or len(truth) != len(scores) or not len(truth):
-        raise ValueError("y_true and y_score must be non-empty matching one-dimensional arrays.")
-    if not set(np.unique(truth)).issubset({0, 1}) or len(np.unique(truth)) != 2:
-        raise ValueError("Youden threshold requires both binary classes (0 and 1).")
-    if not np.isfinite(scores).all():
-        raise ValueError("y_score must contain only finite values.")
-
-    false_positive_rate, true_positive_rate, thresholds = roc_curve(truth, scores)
-    finite = np.isfinite(thresholds)
-    if not finite.any():
-        raise ValueError("Unable to select a finite Youden threshold.")
-    youden_j = true_positive_rate[finite] - false_positive_rate[finite]
-    return float(thresholds[finite][int(np.argmax(youden_j))])
 
 
 def build_pipeline(
@@ -142,6 +128,13 @@ def make_estimator(name: str, options: Mapping[str, Any]) -> Any:
     raise ValueError(f"Unknown classifier {name!r}.")
 
 
+def seeded_options(name: str, options: Mapping[str, Any], seed: int) -> dict[str, Any]:
+    configured = dict(options)
+    if name != "knn":
+        configured["random_state"] = seed
+    return configured
+
+
 def _scores(estimator: Pipeline, features: pd.DataFrame) -> np.ndarray:
     if hasattr(estimator, "decision_function"):
         return np.asarray(estimator.decision_function(features), dtype=float)
@@ -165,7 +158,7 @@ def run_classical_fold(
     experiment_name: str | None = None,
     n_jobs: int = 1,
     output_root: Path = OUTPUTS_DIR,
-    pipeline_cache: Path | None = None,
+    feature_source: FeatureSource | None = None,
 ) -> dict[str, Any]:
     """Tune on patient-grouped inner CV, choose a threshold on validation, test once."""
     if inner_splits < 2:
@@ -229,6 +222,7 @@ def run_classical_fold(
             f"Each class needs at least {inner_splits} training patients for inner CV."
         )
 
+    estimator_options = seeded_options(model_name, estimator_options, seed)
     estimator = make_estimator(model_name, estimator_options)
     pipeline = build_pipeline(
         estimator,
@@ -237,8 +231,6 @@ def run_classical_fold(
         selection_options=selection_options,
         seed=seed,
     )
-    if pipeline_cache is not None:
-        pipeline.set_params(memory=str(pipeline_cache))
     search = GridSearchCV(
         pipeline,
         param_grid={
@@ -293,12 +285,11 @@ def run_classical_fold(
         "validation_auc": float(roc_auc_score(y_validation, validation_scores)),
         "validation_youden_threshold": threshold,
     }
-    run_dir = create_run(
-        experiment_name or f"classical_{model_name}",
-        fold=fold,
-        config=run_config,
-        seed=seed,
-        output_root=output_root,
+    if feature_source is not None:
+        run_config.update(feature_source.run_config())
+    experiment = experiment_name or (
+        f"classical_{feature_source.feature_set}_{model_name}"
+        if feature_source is not None else f"classical_{model_name}"
     )
     predictions = pd.DataFrame(
         {
@@ -310,7 +301,12 @@ def run_classical_fold(
             "threshold": threshold,
         }
     )
-    save_run_results(run_dir, metrics, predictions)
+    # Publish a fold only after its config, metrics and predictions have all been written.
+    output_root.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix=".classical-", dir=output_root) as staging:
+        staged_run = create_run(experiment, fold, run_config, seed, output_root=Path(staging))
+        save_run_results(staged_run, metrics, predictions)
+        run_dir = staged_run.rename(output_root / staged_run.name)
     return {
         "metrics": metrics,
         "best_params": search.best_params_,
