@@ -7,8 +7,8 @@
 
 | | |
 |---|---|
-| **Bitti** | Faz 0, Faz 1 (veri + EDA), Faz 0.5 literatür (Claude + Manus birleşik + PDF turu, 116 kaynak), Faz 2 altyapısı (Rua) + T1 eksikleri (PR #2, CI testleri), **T3 segmentasyon** (U-Net 0.897 ± 0.007, DeepLabV3+ 0.897 ± 0.006 Dice; 5 fold) |
-| **Şimdi** | **T4 — derin sınıflandırma** (Taha). Paralelde: Semih S1/S2, Rua R1/R2, Mesut + Murat makale |
+| **Bitti** | Faz 0, Faz 1 (veri + EDA), Faz 0.5 literatür (Claude + Manus birleşik + PDF turu, 116 kaynak), Faz 2 altyapısı (Rua) + T1 eksikleri (PR #2, CI testleri), **T3 segmentasyon** (U-Net 0.897 ± 0.007, DeepLabV3+ 0.897 ± 0.006 Dice; 5 fold), **R1/R2 kodu** (Rua, PR #3; kesin koşular S2 tablosuyla), **T4 derin sınıflandırma** (ResNet-50 AUC: tüm görüntü 0.898 ± 0.025, ROI 0.915 ± 0.016, ROI + DeepLabV3+ maskesi 0.904 ± 0.020; 5 fold) |
+| **Şimdi** | T4 PR'ı → sonra **T5 — CNN öznitelikleri** (Taha). Paralelde: Semih S1/S2 (Rua'nın `features/handcrafted.py`'sini genişletir), Mesut + Murat makale |
 | **Bekleyen** | Teslim tarihi |
 | **Çalışma modu** | ⏱ **Zaman kısıtlı** → §7.1 protokolü geçerli. Zaman kalırsa §7.2 listesi sırayla yapılır. |
 
@@ -337,8 +337,17 @@ Literatürdeki resmi fold sonuçlarıyla tutarlı (A2: U-Net 0.9007 ± 0.0060, D
 - [ ] Seçim yöntemleri × k × sınıflandırıcı deney matrisi
 - [ ] Kararlılık tablosu, en iyi konfigürasyon
 
-### Faz 7 — Derin sınıflandırma
-- [ ] CNN tüm görüntü vs ROI; çok görevli model; Grad-CAM
+### Faz 7 — Derin sınıflandırma `[x] bitti (2026-12-10, commit 72aabca)` — çok görevli model §7.2'de
+- [x] ResNet-50 (`resnet50.tv_in1k`) tüm görüntü vs ROI (uzman maskesi kutusu + %20 pay), 5 fold; ROI modeli ayrıca DeepLabV3+ tahmin maskesi ROI'siyle test edildi (yeniden eğitim yok, eşik aynı koşuldaki validation'dan)
+- [x] Görüntü başına test tahminleri `data/processed/predictions/cls_r50_{full,roi,roi_predmask}/fold_N.csv` (T7 için), tablo [aggregated_metrics.csv](reports/tables/aggregated_metrics.csv), Grad-CAM figürleri [tüm görüntü](reports/figures/gradcam_cls_r50_full.png), [ROI](reports/figures/gradcam_cls_r50_roi.png), [ROI + tahmin maskesi](reports/figures/gradcam_cls_r50_roi_predmask.png)
+
+| Model | AUC | Duyarlılık | Özgüllük | Dengeli doğ. | F1 | Val AUC |
+|---|---|---|---|---|---|---|
+| Tüm görüntü | 0.898 ± 0.025 | 0.797 ± 0.116 | 0.825 ± 0.127 | 0.811 ± 0.036 | 0.740 ± 0.053 | 0.929 |
+| ROI (uzman maskesi) | 0.915 ± 0.016 | 0.812 ± 0.060 | 0.863 ± 0.038 | 0.838 ± 0.019 | 0.774 ± 0.021 | 0.937 |
+| ROI (DeepLabV3+ maskesi) | 0.904 ± 0.020 | 0.802 ± 0.074 | 0.821 ± 0.065 | 0.812 ± 0.020 | 0.738 ± 0.024 | 0.937 |
+
+Literatürle: tüm görüntü A3 resmi foldlarda 0.865 ± 0.025 → bizimki 0.898; ROI hedefi 0.90–0.92 içinde. Uzman → tahmin maskesi geçişinde AUC 0.915 → 0.904 (−0.011); literatürde 0.903 → 0.849 (−0.054) [A4]. Boş tahmin maskesi yok. Tüm görüntü modelinde duyarlılık/özgüllük foldlar arasında çok oynuyor (Youden eşiği 218 validation görüntüsünden). Grad-CAM (nitel, deney başına 8 örnek): ısı haritası lezyonda ya da hemen çevresinde (kenar, bazı örneklerde lezyon arkasındaki akustik bölge); yazı/marka işaretlerine odaklanma görülmedi. Kumpas işaretleri lezyon sınırında olduğundan etkileri bu figürlerle ayrılamaz. Farkların anlamlılığı T7'de (DeLong, hasta düzeyinde). Deneme koşuları (fold 1, yalnızca validation) tabloya girmez; ayar değişikliği yapılmadı.
 
 ### Faz 8 — Analiz ve karşılaştırma
 - [ ] Ana karşılaştırma tablosu, ROC, confusion matrix, istatistik testleri, alt grup analizi, hata analizi
@@ -435,3 +444,7 @@ GPU süresi (~40 saat → ~8–10 saat):
 | 2026-12-08 | T3 modelleri: U-Net ve DeepLabV3+ (ResNet34, ImageNet); klasik segmentasyon §7.2'ye | §7.1 aşama başına 2 yöntem; transfer öğrenme literatürde standart |
 | 2026-12-09 | T5 tahmin maskeleri **DeepLabV3+** (`pred_seg_deeplabv3plus_r34`) | Önceden belirlenen kural: ortalama val Dice (0.8993 vs 0.8981). Test Dice'ları pratikte aynı (0.8970 vs 0.8974) |
 | 2026-12-09 | Sonuç tablolarında %95 GA t-dağılımıyla (5 fold, 4 sd); `_trial` koşuları tabloya girmez | CLAUDE.md kural 5; deneme koşuları test foldunu görmez |
+| 2026-12-10 | S2: Semih, Rua'nın `features/handcrafted.py`'sini temel alıp genişletir (GLCM yön başına, parametreler config'e, Fourier/radyal uzunluk/kenar pürüzlülüğü); R1/R2 kesin koşuları S2 tablosuyla | Semih S2'ye başlamamıştı; Rua'nın kodu incelendi ve birleştirildi (PR #3) |
+| 2026-12-10 | T4: ResNet-50 `tv_in1k`, tek logit, `BCEWithLogitsLoss(pos_weight = eğitim foldu benign/malign)`; erken durdurma validation AUC; eşik Youden (validation, her senaryo kendi koşulunda) | Literatürdeki ResNet-50 sonuçlarıyla kıyas; test foldu seçime karışmaz |
+| 2026-12-10 | T4 ROI: uzman maskesi kutusu + %20 pay, eğitimde kutu oynatma; ROI modeli DeepLabV3+ tahmin maskesiyle ayrıca test edilir (`cls_r50_roi_predmask`); tahmin-maskesi validation ROI'leri out-of-fold maskelerden | Makalenin özgün katkısı: kendi segmentasyonumuzun sınıflandırmaya etkisi resmi foldlarda |
+| 2026-12-10 | T4 ayarları fold 1 deneme koşusundan sonra değiştirilmedi | İki model de hedefin üstünde (val AUC 0.935 / 0.927), ayar gerektiren işaret yok. Not: fold 1 validation hastaları fold 2–5'te test hastası; ayar değişmediği için seçim etkisi yok |
