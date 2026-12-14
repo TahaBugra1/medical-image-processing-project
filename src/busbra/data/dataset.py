@@ -58,7 +58,7 @@ class BUSBRADataset(Dataset):
         row = self.metadata.iloc[index]
         image_id = str(row["ID"])
         image = read_image(self.root, image_id)
-        mask = read_mask(self.root, image_id) if self.load_mask else None
+        mask = self._read_mask(row) if self.load_mask else None
 
         if self.transform is not None:
             transformed = (
@@ -96,6 +96,10 @@ class BUSBRADataset(Dataset):
                 raise ValueError("Transformed image and mask must have matching spatial dimensions.")
             item["mask"] = mask_tensor
         return item
+
+    def _read_mask(self, row: pd.Series) -> np.ndarray:
+        """Hook: where the mask of ``row`` comes from (expert mask by default)."""
+        return read_mask(self.root, str(row["ID"]))
 
     @staticmethod
     def _image_tensor(image: Any) -> torch.Tensor:

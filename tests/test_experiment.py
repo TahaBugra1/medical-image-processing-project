@@ -50,6 +50,29 @@ def test_save_run_results_rejects_uninitialized_directory(tmp_path):
         save_run_results(tmp_path, {}, [])
 
 
+def test_save_run_results_writes_metrics_last(tmp_path, monkeypatch):
+    # metrics.json marks a finished fold, so it must only appear after predictions.csv succeeds.
+    run_dir = create_run(
+        "unit test",
+        fold=1,
+        config={"task": "classification"},
+        seed=42,
+        output_root=tmp_path,
+    )
+
+    def failing_to_csv(self, *args, **kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(pd.DataFrame, "to_csv", failing_to_csv)
+    with pytest.raises(OSError, match="disk full"):
+        save_run_results(
+            run_dir,
+            {"auc": 0.8},
+            pd.DataFrame([{"ID": "bus_0001-l", "label": 1, "score": 0.8}]),
+        )
+    assert not (run_dir / "metrics.json").exists()
+
+
 def test_aggregate_runs_writes_experiment_summary(tmp_path):
     output_root = tmp_path / "outputs"
     for fold, auc in ((1, 0.7), (2, 0.9)):
