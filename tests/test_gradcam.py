@@ -36,6 +36,17 @@ def test_select_examples_groups_and_confidence():
     }
 
 
+def test_select_examples_one_image_per_patient():
+    table = _table()
+    pid = dict(zip(table["ID"], table["patient_id"]))
+    table.loc[table["ID"] == "tp2", "patient_id"] = pid["tp1"]  # same patient inside a group
+    table.loc[table["ID"] == "fn1", "patient_id"] = pid["tp1"]  # same patient across groups
+    chosen = select_examples(table, per_group=2)
+    by_group = {g: chosen.loc[chosen["group"] == g, "ID"].tolist() for g in ("TP", "FN")}
+    assert by_group == {"TP": ["tp1", "tp3"], "FN": ["fn2", "fn3"]}
+    assert not chosen["patient_id"].duplicated().any()
+
+
 def test_select_examples_short_group():
     table = _table()
     table = table[~table["ID"].str.startswith("fn")]

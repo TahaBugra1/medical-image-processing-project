@@ -43,6 +43,8 @@ def select_examples(predictions: pd.DataFrame, per_group: int = 2) -> pd.DataFra
     """Add a ``group`` column (TP/TN/FP/FN) and keep the most confident rows of each group.
 
     Confidence is ``|score - threshold|``; fewer rows are returned for short groups.
+    A patient appears at most once in the whole selection (most patients have two
+    images, and a pair would show the same lesion twice).
     """
     frame = predictions.copy()
     label, pred = frame["label"].astype(int), frame["prediction"].astype(int)
@@ -53,9 +55,13 @@ def select_examples(predictions: pd.DataFrame, per_group: int = 2) -> pd.DataFra
     )
     frame["confidence"] = (frame["score"] - frame["threshold"]).abs()
     parts = []
+    used_patients: set = set()
     for group in GROUPS:
         rows = frame[frame["group"] == group].sort_values("confidence", ascending=False, kind="mergesort")
-        parts.append(rows.head(per_group))
+        rows = rows[~rows["patient_id"].isin(used_patients)].drop_duplicates("patient_id")
+        rows = rows.head(per_group)
+        used_patients.update(rows["patient_id"])
+        parts.append(rows)
     return pd.concat(parts, ignore_index=True).drop(columns="confidence")
 
 
