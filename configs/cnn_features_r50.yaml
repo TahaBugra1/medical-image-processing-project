@@ -1,0 +1,20 @@
+# T5 CNN öznitelikleri: dondurulmuş ResNet-50 (ImageNet), lezyon ROI'si, eğitim yok.
+# Komut: python scripts/extract_cnn_features.py --config configs/cnn_features_r50.yaml
+# Girdi T4 ROI değerlendirmesiyle aynı (cls_r50_roi.yaml): margin 0.20, 256x256, jitter yok.
+seed: 42
+data:
+  image_size: 256
+  preprocessing: none
+roi:
+  margin: 0.20              # kutu yükseklik/genişliğinin oranı, her kenara
+  train_jitter: 0.10        # kullanılmaz (yalnızca eval dönüşümü); cls_r50_roi.yaml ile aynı tutulur
+model:
+  name: resnet50.tv_in1k    # timm adı; klasik torchvision ImageNet ağırlıkları
+  pretrained: true
+extract:
+  device: cuda              # --device ile ezilebilir
+  batch_size: 64
+  num_workers: 0            # Windows
+tables:                     # data/processed/features/<name>.parquet (+ .json kaynak kaydı)
+  - {name: cnn_r50in1k_expert, mask_source: expert}
+  - {name: cnn_r50in1k_pred_seg_deeplabv3plus_r34, mask_source: "pred:seg_deeplabv3plus_r34"}

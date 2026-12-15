@@ -3,6 +3,8 @@ data/raw/*
 data/processed/*
 outputs/*
 !**/.gitkeep
+# CNN kararlılık tablosu (~164 bin satır, makaleye girmez)
+reports/tables/cnn_*/feature_selection_stability.csv
 *.pt
 *.pth
 *.ckpt

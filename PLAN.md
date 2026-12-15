@@ -8,7 +8,7 @@
 | | |
 |---|---|
 | **Bitti** | Faz 0, Faz 1 (veri + EDA), Faz 0.5 literatür (Claude + Manus birleşik + PDF turu, 116 kaynak), Faz 2 altyapısı (Rua) + T1 eksikleri (PR #2, CI testleri), **T3 segmentasyon** (U-Net 0.897 ± 0.007, DeepLabV3+ 0.897 ± 0.006 Dice; 5 fold), **R1/R2 kodu** (Rua, PR #3; kesin koşular S2 tablosuyla), **T4 derin sınıflandırma** (ResNet-50 AUC: tüm görüntü 0.898 ± 0.025, ROI 0.915 ± 0.016, ROI + DeepLabV3+ maskesi 0.904 ± 0.020; 5 fold) |
-| **Şimdi** | T4 PR'ı → sonra **T5 — CNN öznitelikleri** (Taha). Paralelde: Semih S1/S2 (Rua'nın `features/handcrafted.py`'sini genişletir), Mesut + Murat makale |
+| **Şimdi** | **T5 — CNN öznitelikleri** (Taha; T4 PR #5 ile birleşti). Tahmin maskeli el yapımı öznitelik kısmı S2 kodunu bekler. Paralelde: Semih S1/S2 (Rua'nın `features/handcrafted.py`'sini genişletir), Mesut + Murat makale |
 | **Bekleyen** | Teslim tarihi |
 | **Çalışma modu** | ⏱ **Zaman kısıtlı** → §7.1 protokolü geçerli. Zaman kalırsa §7.2 listesi sırayla yapılır. |
 
@@ -74,7 +74,7 @@
 | T1 | `taha/faz2-eksikler` | Rua'nın Faz 2'sindeki 4 eksik: test düzeltmesi, HD95 NaN, `youden_threshold`, letterbox + augmentasyon dönüşümleri. **İlk birleştirilen PR** | — |
 | T3 | `taha/segmentasyon` | Eğitim döngüsü + U-Net vs DeepLabV3+ (fold 1 deneme, yalnızca validation → 5 fold), out-of-fold tahmin maskeleri, overlay figürleri | — |
 | T4 | `taha/derin-siniflandirma` | CNN (tüm görüntü / ROI), Grad-CAM, `predictions.csv` | — |
-| T5 | `taha/cnn-oznitelik` | CNN öznitelikleri (`cnn_<model>.parquet`) + tahmin maskeleriyle el yapımı öznitelikler (S2'nin kodu, `pred_<model>` maskeleriyle) | S2 kodu (o zamana hazır olur) |
+| T5 | `taha/cnn-oznitelik` | CNN öznitelikleri (`cnn_r50in1k_<maske>.parquet`, dondurulmuş ImageNet ResNet-50) + tahmin maskeleriyle el yapımı öznitelikler (S2 kodu) | S2 kodu (o zamana hazır olur) |
 | T6 | `taha/onislem-ablasyon` | En iyi seg + CNN modelini S1 filtreleriyle yeniden koşmak (ham vs filtreli) | S1 (o zamana hazır olur) |
 | T7 | `taha/analiz` | Faz 8: ana karşılaştırma tablosu, ROC, confusion matrix, DeLong/McNemar/Wilcoxon, **cihaz bazında analiz (zorunlu**: cihaz başına duyarlılık / malign kaçırma oranı, Toshiba vs GE) + BI-RADS alt grupları | R1, R2 sonuçları (son adım) |
 | T8 | `taha/ekstra-*` | §7.2 listesi (zaman kalırsa): kaliper temizleme, Attention U-Net, çok görevli model, demo | — |
@@ -97,7 +97,7 @@ Makale: Giriş + İlgili Çalışmalar + Veri Seti ─── Yöntem ─── S
 | Ön işlem | S1 | T6, S2 | `busbra.preprocessing.apply(img: uint8 HxW, method: str) -> uint8 HxW`; `method="none"` görüntüyü aynen döndürür |
 | El yapımı öznitelikler | S2 (uzman), T5 (tahmin maskesi) | R1, R2, T7 | `data/processed/features/handcrafted_<maske>.parquet` — satır = görüntü; `ID` + öznitelik sütunları; `<maske>` = `expert` / `pred_<model>` |
 | Tahmin maskeleri | T3 | T5 | `busbra.data.artifacts.save_prediction_masks` → `data/processed/pred_masks/<deney>/fold_<N>/<ID>.png` — out-of-fold, orijinal boyut, 0/255 (`read_mask` ile {0,1} okunur) |
-| CNN öznitelikleri | T5 | R1/R2 pipeline'ı (Taha koşar), T7 | `data/processed/features/cnn_<model>.parquet` — `ID` + `f0..fN`; her görüntü kendi test foldunun modelinden |
+| CNN öznitelikleri | T5 | R1/R2 pipeline'ı (Taha koşar), T7 | `data/processed/features/cnn_r50in1k_<maske>.parquet` — `<maske>` = `expert` / `pred_seg_deeplabv3plus_r34`; `ID` + `f0..f2047`; **dondurulmuş ImageNet ResNet-50 (eğitim yok), tek tablo, tüm görüntüler aynı modelden**; yanında aynı adlı `.json` kaynak kaydı |
 | Tahminler | herkes | Faz 8 | `busbra.experiment.save_run_results` → `outputs/<run>/predictions.csv` — `ID, fold, label, score` (seg için `dice, iou, hd95`) |
 
 Fold bilgisi her yerde `busbra.data.meta.load_metadata()` → `fold5` (1–5); train/val/test bölmesi yalnızca `busbra.data.splits.make_fold_split` ile yapılır, kimse kendi bölmesini yazmaz. Görüntü kimliği sütunu her dosyada `ID`.
@@ -342,6 +342,7 @@ Notlar: (1) T6 için — segmentasyon eğitim kodu (`busbra.train`) şu an yaln�
 ### Faz 7 — Derin sınıflandırma `[x] bitti (2026-12-10, commit 72aabca)` — çok görevli model §7.2'de
 - [x] ResNet-50 (`resnet50.tv_in1k`) tüm görüntü vs ROI (uzman maskesi kutusu + %20 pay), 5 fold; ROI modeli ayrıca DeepLabV3+ tahmin maskesi ROI'siyle test edildi (yeniden eğitim yok, eşik aynı koşuldaki validation'dan)
 - [x] Görüntü başına test tahminleri `data/processed/predictions/cls_r50_{full,roi,roi_predmask}/fold_N.csv` (T7 için), tablo [aggregated_metrics.csv](reports/tables/aggregated_metrics.csv), Grad-CAM figürleri [tüm görüntü](reports/figures/gradcam_cls_r50_full.png), [ROI](reports/figures/gradcam_cls_r50_roi.png), [ROI + tahmin maskesi](reports/figures/gradcam_cls_r50_roi_predmask.png)
+- Not: T4 değerlendirmesinde PyTorch varsayılanı gereği cuDNN konvolüsyonlarına TF32 izni açıktı (autocast yok); hangi konvolüsyonların gerçekten TF32 çekirdeğiyle koştuğu kayıtlı değil. T5 çıkarımında TF32 kapalı.
 
 | Model | AUC | Duyarlılık | Özgüllük | Dengeli doğ. | F1 | Val AUC |
 |---|---|---|---|---|---|---|
@@ -452,3 +453,6 @@ GPU süresi (~40 saat → ~8–10 saat):
 | 2026-12-10 | T4: ResNet-50 `tv_in1k`, tek logit, `BCEWithLogitsLoss(pos_weight = eğitim foldu benign/malign)`; erken durdurma validation AUC; eşik Youden (validation, her senaryo kendi koşulunda) | Literatürdeki ResNet-50 sonuçlarıyla kıyas; test foldu seçime karışmaz |
 | 2026-12-10 | T4 ROI: uzman maskesi kutusu + %20 pay, eğitimde kutu oynatma; ROI modeli DeepLabV3+ tahmin maskesiyle ayrıca test edilir (`cls_r50_roi_predmask`); tahmin-maskesi validation ROI'leri out-of-fold maskelerden | Makalenin özgün katkısı: kendi segmentasyonumuzun sınıflandırmaya etkisi resmi foldlarda |
 | 2026-12-10 | T4 ayarları fold 1 deneme koşusundan sonra değiştirilmedi | İki model de hedefin üstünde (val AUC 0.935 / 0.927), ayar gerektiren işaret yok. Not: fold 1 validation hastaları fold 2–5'te test hastası; ayar değişmediği için seçim etkisi yok |
+| 2026-12-14 | T5: CNN öznitelikleri **dondurulmuş ImageNet ResNet-50** (`resnet50.tv_in1k`, eğitim yok), ROI üzerinde, tek tablo; eski sözleşme (T4 ince ayarlı 5 modelin out-of-fold çıktıları) kaldırıldı | Eski sözleşme geçersizdi: satırlar 5 ayrı modelden geldiği için öznitelik uzayları farklı; ayrıca fold k testinde eğitim satırları, fold k test görüntülerini etiketleriyle görmüş modellerden geliyordu (dolaylı sızıntı). Dondurulmuş model etiket görmez, tek uzay verir, PLAN §4.3 ile aynıdır |
+| 2026-12-14 | **Fold başına seçim kuralı (proje geneli; T7'de el yapımı ve birleşik tablolar için de geçerli):** her test foldu j için yapılandırma yalnızca fold j'nin kendi `validation_auc`'siyle seçilir; eşitlikte küçük k, sonra config sırası. Manşet sonuç: seçilen yapılandırmaların kendi test foldlarındaki metrikleri | 5 foldun validation ortalamasıyla seçmek CLAUDE.md kural 3'ü ihlal eder: her test foldunun %41–50'si başka foldun validation'ında (855/1875 görüntü) |
+| 2026-12-14 | T5 tahmin maskesi senaryosu: tahmin maskesi tablosunda **yeniden fit**; fold j'de kullanılan yapılandırma fold j'nin uzman tablosu validation'ında seçilendir (5 koşu) | Tam otomatik sistem senaryosu; yöntem seçimine tahmin maskesi testi karışmaz. T4 `cls_r50_roi_predmask`'tan farkı: orada model uzman maskesiyle eğitilip yalnızca test tahmin maskesiyle yapıldı; makalede ayrı adlarla yazılır, sayılar doğrudan kıyaslanmaz |
