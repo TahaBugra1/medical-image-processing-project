@@ -1,0 +1,17 @@
+median:
+  ksize: 5
+bilateral:
+  d: 9
+  sigma_color: 50
+  sigma_space: 50
+nlm:
+  h: 15
+  template_window: 7
+  search_window: 21
+srad:
+  iterations: 50
+  dt: 0.05
+  rho: 0.1667
+clahe:
+  clip_limit: 2.0
+  tile_grid: 8
