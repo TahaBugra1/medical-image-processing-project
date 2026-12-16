@@ -7,8 +7,8 @@
 
 | | |
 |---|---|
-| **Bitti** | Faz 0, Faz 1 (veri + EDA), Faz 0.5 literatür (Claude + Manus birleşik + PDF turu, 116 kaynak), Faz 2 altyapısı (Rua) + T1 eksikleri (PR #2, CI testleri), **T3 segmentasyon** (U-Net 0.897 ± 0.007, DeepLabV3+ 0.897 ± 0.006 Dice; 5 fold), **R1/R2 kodu** (Rua, PR #3; kesin koşular S2 tablosuyla), **T4 derin sınıflandırma** (ResNet-50 AUC: tüm görüntü 0.898 ± 0.025, ROI 0.915 ± 0.016, ROI + DeepLabV3+ maskesi 0.904 ± 0.020; 5 fold) |
-| **Şimdi** | **T5 — CNN öznitelikleri** (Taha; T4 PR #5 ile birleşti). Tahmin maskeli el yapımı öznitelik kısmı S2 kodunu bekler. Paralelde: Semih S1/S2 (Rua'nın `features/handcrafted.py`'sini genişletir), Mesut + Murat makale |
+| **Bitti** | Faz 0, Faz 1 (veri + EDA), Faz 0.5 literatür (Claude + Manus birleşik + PDF turu, 116 kaynak), Faz 2 altyapısı (Rua) + T1 eksikleri (PR #2, CI testleri), **T3 segmentasyon** (U-Net 0.897 ± 0.007, DeepLabV3+ 0.897 ± 0.006 Dice; 5 fold), **R1/R2 kodu** (Rua, PR #3; kesin koşular S2 tablosuyla), **T4 derin sınıflandırma** (ResNet-50 AUC: tüm görüntü 0.898 ± 0.025, ROI 0.915 ± 0.016, ROI + DeepLabV3+ maskesi 0.904 ± 0.020; 5 fold), **T5 CNN öznitelikleri** (dondurulmuş ResNet-50 + 400 koşuluk seçim matrisi; fold başına seçimle AUC: uzman ROI 0.874 ± 0.032, DeepLabV3+ ROI 0.869 ± 0.034) |
+| **Şimdi** | T5'in CNN kısmı bitti (branch `taha/cnn-oznitelik`, PR bekliyor). T5'in tahmin maskeli el yapımı kısmı S2'yi, T6 S1'i bekliyor → **Semih'in S1/S2'si kritik yol** (Rua'nın `features/handcrafted.py`'sini genişletir). Paralelde: Mesut + Murat makale |
 | **Bekleyen** | Teslim tarihi |
 | **Çalışma modu** | ⏱ **Zaman kısıtlı** → §7.1 protokolü geçerli. Zaman kalırsa §7.2 listesi sırayla yapılır. |
 
@@ -331,13 +331,33 @@ Notlar: (1) T6 için — segmentasyon eğitim kodu (`busbra.train`) şu an yaln�
 
 ### Faz 5 — Özellik çıkarımı
 - [ ] El yapımı öznitelikler (uzman maskesi ile başla, tahmin maskesi gelince tekrar)
-- [ ] Derin öznitelikler (ROI)
+- [x] Derin öznitelikler (ROI) — T5 (2026-12-15, commit 34fb414; koşular temiz ağaçta)
+  - Öznitelik: dondurulmuş ImageNet `resnet50.tv_in1k` (eğitim yok), T4'ün ROI kırpması (%20 pay, 256 letterbox), GAP → 2048 boyut; TF32 kapalı, aynı tablo yeniden çıkarılınca bit düzeyinde aynı. Tablolar `data/processed/features/cnn_r50in1k_{expert,pred_seg_deeplabv3plus_r34}.parquet`.
+  - Sınıflandırma: Faz 6 matrisi (aşağıda) uzman tablosunda; her foldda yalnızca o foldun validation AUC'siyle seçilen yapılandırma tahmin maskesi tablosunda yeniden eğitildi (5 koşu). Tablolar [uzman](reports/tables/cnn_r50in1k_expert/fold_selection_summary.csv), [tahmin maskesi](reports/tables/cnn_r50in1k_pred_seg_deeplabv3plus_r34/fold_selection_summary.csv).
 - [ ] Öznitelik sözlüğü (ad, grup, formül) → makalenin denklemleri buradan
+
+T5 sonuçları (CNN öznitelikleri, fold başına seçim, 5 fold):
+
+| ROI | AUC (%95 GA) | Duyarlılık (%95 GA) | Özgüllük (%95 GA) | Dengeli doğ. | F1 |
+|---|---|---|---|---|---|
+| Uzman maskesi (oracle) | 0.874 ± 0.032 (0.834–0.914) | 0.762 ± 0.070 (0.676–0.849) | 0.805 ± 0.069 (0.719–0.891) | 0.784 ± 0.032 | 0.703 ± 0.040 |
+| DeepLabV3+ maskesi | 0.869 ± 0.034 (0.827–0.911) | 0.792 ± 0.111 (0.654–0.930) | 0.769 ± 0.111 (0.630–0.907) | 0.780 ± 0.042 | 0.697 ± 0.054 |
+
+Fold başına seçilen yapılandırma (validation AUC): f1 LASSO-tümü + XGBoost (0.901), f2 seçimsiz + SVM (0.920), f3 seçimsiz + XGBoost (0.895), f4 LASSO-tümü + XGBoost (0.905), f5 seçimsiz + SVM (0.927). Hiçbir foldda k = 5/10 seçilmedi; LASSO-tümü 2048 öznitelikten 912–997'sini tutuyor. T4 bağlamı: uçtan uca, bu veride ince ayarlı ResNet-50 ROI'de 0.915 / 0.904 (uzman / tahmin maskesi); dondurulmuş ImageNet öznitelikleri + klasik sınıflandırıcı ~0.04 geride (senaryo farkı: T5'te ağ bu veride eğitilmedi). Uzman → tahmin maskesi düşüşü T5'te −0.005, T4'te −0.011. Anlamlılık T7'de (DeLong, hasta düzeyinde). **El yapımı öznitelik karşılaştırması S2 tablosuyla T7'de.**
+
+Notlar (makale/T7 için):
+- Uzman maskesi satırı oracle senaryodur (gerçek kullanımda uzman maskesi yok); gerçekçi senaryo DeepLabV3+ satırı.
+- [feature_selection_validation_ranking.csv](reports/tables/cnn_r50in1k_expert/feature_selection_validation_ranking.csv) yalnızca betimseldir. Foldların validation AUC ortalamasıyla seçim sızıntılıdır: fold k'nın validation görüntüleri başka foldların testinde (toplam 855/1875). Bu yüzden seçim her foldda yalnızca o foldun validation AUC'siyle yapılır (proje kuralı; T7'de el yapımı için de).
+- Tahmin maskesi `fold_selection.csv` dosyasındaki `validation_auc` tahmin maskesi koşularınındır, seçim temeli değildir (seçim uzman koşularından).
+- LASSO (saga, `max_iter: 2000`, Rua'nın ayarı) tam yakınsamıyor (fold 1'de doğrulandı: 2000/2000 iterasyon). Seçim yaklaşık L1 çözümüdür; her foldda ve her sınıflandırıcıda aynı öznitelikler seçildi, sızıntı yok. Aynı ayar el yapımı koşularında da geçerli.
+- T3 sınırlılığı: T5'te kullanılan DeepLabV3+ maskeleri T3'te foldların ortalama validation Dice'ıyla seçildi; bu kural sonradan sızıntılı bulundu. İki modelin test Dice'ı neredeyse aynı (0.8974 / 0.8970), etkisi ihmal edilebilir; yeniden seçim yapılmadı.
 
 ### Faz 6 — Özellik seçimi + klasik sınıflandırma
 - [ ] Nested CV pipeline (scaler → seçim → sınıflandırıcı)
 - [ ] Seçim yöntemleri × k × sınıflandırıcı deney matrisi
 - [ ] Kararlılık tablosu, en iyi konfigürasyon
+- **CNN tablosunda tam matris bitti (T5, 2026-12-15):** 16 seçim durumu (7 yöntem × k = 5/10, LASSO-tümü, seçimsiz) × 5 sınıflandırıcı × 5 fold = 400 koşu (`outputs/t5_cnn_expert`), config [feature_selection_cnn.yaml](configs/feature_selection_cnn.yaml) (Rua'nınkinden farkı: öznitelik tablosu, `n_jobs: 8`, RFE adımı 0.1). Tablolar: [karşılaştırma](reports/tables/cnn_r50in1k_expert/feature_selection_comparison.csv), [fold başına seçim](reports/tables/cnn_r50in1k_expert/fold_selection.csv); kararlılık CSV'si büyük olduğu için git'te yok (`summarize_feature_selection.py` ile yeniden üretilir). El yapımı (S2) matrisi bekleniyor.
+  - Betimsel (test AUC; 5 fold ve 5 sınıflandırıcı ortalaması; seçimde kullanılmadı): seçimsiz 0.861, LASSO-tümü 0.861. k = 10'da ANOVA, MI, mRMR, RF önemi ve PCA 0.832–0.843, k = 5'te 0.811–0.832. RFE ve LASSO k = 5/10'da 0.675–0.749. Yani 2048 yerine 10 öznitelikle kayıp ~0.02–0.03. RFE/LASSO'nun küçük k'da düşük kalmasının olası nedenleri (ayrıştırılmadı): ilişkili çok sayıda öznitelikte doğrusal ağırlıklar dağılır; RFE adımı kaba (her turda 204, 212'den k'ya bir-iki turda iniliyor); LASSO tam yakınsamadı (Faz 5 notu).
 
 ### Faz 7 — Derin sınıflandırma `[x] bitti (2026-12-10, commit 72aabca)` — çok görevli model §7.2'de
 - [x] ResNet-50 (`resnet50.tv_in1k`) tüm görüntü vs ROI (uzman maskesi kutusu + %20 pay), 5 fold; ROI modeli ayrıca DeepLabV3+ tahmin maskesi ROI'siyle test edildi (yeniden eğitim yok, eşik aynı koşuldaki validation'dan)
