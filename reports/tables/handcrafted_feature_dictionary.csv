@@ -1,0 +1,145 @@
+feature,group,formula
+shape_area_px,shape,Lezyon alanı A = Σ M (piksel)
+shape_perimeter_px,shape,Kontur çevresi P (skimage perimeter)
+shape_solidity,shape,A / A_dışbükey_zarf
+shape_circularity,shape,4πA / P²
+shape_depth_width_ratio,shape,Sınırlayıcı kutu yüksekliği / genişliği
+shape_eccentricity,shape,Eşdeğer elipsin dışmerkezliği √(1 − b²/a²)
+shape_perimeter_to_convex_perimeter,shape,P / P_dışbükey_zarf
+shape_extent,shape,A / A_sınırlayıcı_kutu
+shape_orientation_deg,shape,"Büyük eksen ile dikey eksen arası açı |θ| (0 = dikine, 90 = yatay)"
+intensity_mean,intensity,Lezyon içi ortalama I/255
+intensity_std,intensity,Lezyon içi standart sapma
+intensity_skewness,intensity,"E[z³], z = (I − μ)/σ"
+intensity_excess_kurtosis,intensity,E[z⁴] − 3
+intensity_entropy_bits,intensity,"−Σ p_k log₂ p_k, 256 seviyeli histogram"
+shape_radial_mean,shape,"r̄; r_i = ‖c_i − c̄‖ / max r, eşit aralıklı kontur noktaları"
+shape_radial_std,shape,σ(r_i)
+shape_radial_entropy_bits,shape,"−Σ p_k log₂ p_k, r_i histogramı"
+shape_radial_area_ratio,shape,Σ_{r_i>r̄} (r_i − r̄) / (N·r̄)
+shape_radial_roughness,shape,ortalama |r_i − r_{i+1}|
+shape_fourier_2,shape,"(|Z_2| + |Z_−2|) / max(|Z_1|, |Z_−1|), Z = FFT(x + iy)"
+shape_fourier_3,shape,"(|Z_3| + |Z_−3|) / max(|Z_1|, |Z_−1|), Z = FFT(x + iy)"
+shape_fourier_4,shape,"(|Z_4| + |Z_−4|) / max(|Z_1|, |Z_−1|), Z = FFT(x + iy)"
+shape_fourier_5,shape,"(|Z_5| + |Z_−5|) / max(|Z_1|, |Z_−1|), Z = FFT(x + iy)"
+shape_fourier_6,shape,"(|Z_6| + |Z_−6|) / max(|Z_1|, |Z_−1|), Z = FFT(x + iy)"
+shape_fourier_7,shape,"(|Z_7| + |Z_−7|) / max(|Z_1|, |Z_−1|), Z = FFT(x + iy)"
+shape_fourier_8,shape,"(|Z_8| + |Z_−8|) / max(|Z_1|, |Z_−1|), Z = FFT(x + iy)"
+shape_fourier_9,shape,"(|Z_9| + |Z_−9|) / max(|Z_1|, |Z_−1|), Z = FFT(x + iy)"
+shape_fourier_10,shape,"(|Z_10| + |Z_−10|) / max(|Z_1|, |Z_−1|), Z = FFT(x + iy)"
+shape_fourier_11,shape,"(|Z_11| + |Z_−11|) / max(|Z_1|, |Z_−1|), Z = FFT(x + iy)"
+intensity_p10,intensity,Lezyon içi I/255'in 10. yüzdeliği
+intensity_p25,intensity,Lezyon içi I/255'in 25. yüzdeliği
+intensity_p50,intensity,Lezyon içi I/255'in 50. yüzdeliği
+intensity_p75,intensity,Lezyon içi I/255'in 75. yüzdeliği
+intensity_p90,intensity,Lezyon içi I/255'in 90. yüzdeliği
+glcm_d1_a0_contrast,glcm,"Lezyon içi simetrik GLCM, mesafe 1, açı 0°: Σ P(i,j)·(i−j)²"
+glcm_d1_a0_correlation,glcm,"Lezyon içi simetrik GLCM, mesafe 1, açı 0°: Σ P(i,j)·(i−μi)(j−μj) / (σi·σj)"
+glcm_d1_a0_energy,glcm,"Lezyon içi simetrik GLCM, mesafe 1, açı 0°: √ASM"
+glcm_d1_a0_homogeneity,glcm,"Lezyon içi simetrik GLCM, mesafe 1, açı 0°: Σ P(i,j) / (1+(i−j)²)"
+glcm_d1_a0_dissimilarity,glcm,"Lezyon içi simetrik GLCM, mesafe 1, açı 0°: Σ P(i,j)·|i−j|"
+glcm_d1_a0_asm,glcm,"Lezyon içi simetrik GLCM, mesafe 1, açı 0°: Σ P(i,j)²"
+glcm_d1_a45_contrast,glcm,"Lezyon içi simetrik GLCM, mesafe 1, açı 45°: Σ P(i,j)·(i−j)²"
+glcm_d1_a45_correlation,glcm,"Lezyon içi simetrik GLCM, mesafe 1, açı 45°: Σ P(i,j)·(i−μi)(j−μj) / (σi·σj)"
+glcm_d1_a45_energy,glcm,"Lezyon içi simetrik GLCM, mesafe 1, açı 45°: √ASM"
+glcm_d1_a45_homogeneity,glcm,"Lezyon içi simetrik GLCM, mesafe 1, açı 45°: Σ P(i,j) / (1+(i−j)²)"
+glcm_d1_a45_dissimilarity,glcm,"Lezyon içi simetrik GLCM, mesafe 1, açı 45°: Σ P(i,j)·|i−j|"
+glcm_d1_a45_asm,glcm,"Lezyon içi simetrik GLCM, mesafe 1, açı 45°: Σ P(i,j)²"
+glcm_d1_a90_contrast,glcm,"Lezyon içi simetrik GLCM, mesafe 1, açı 90°: Σ P(i,j)·(i−j)²"
+glcm_d1_a90_correlation,glcm,"Lezyon içi simetrik GLCM, mesafe 1, açı 90°: Σ P(i,j)·(i−μi)(j−μj) / (σi·σj)"
+glcm_d1_a90_energy,glcm,"Lezyon içi simetrik GLCM, mesafe 1, açı 90°: √ASM"
+glcm_d1_a90_homogeneity,glcm,"Lezyon içi simetrik GLCM, mesafe 1, açı 90°: Σ P(i,j) / (1+(i−j)²)"
+glcm_d1_a90_dissimilarity,glcm,"Lezyon içi simetrik GLCM, mesafe 1, açı 90°: Σ P(i,j)·|i−j|"
+glcm_d1_a90_asm,glcm,"Lezyon içi simetrik GLCM, mesafe 1, açı 90°: Σ P(i,j)²"
+glcm_d1_a135_contrast,glcm,"Lezyon içi simetrik GLCM, mesafe 1, açı 135°: Σ P(i,j)·(i−j)²"
+glcm_d1_a135_correlation,glcm,"Lezyon içi simetrik GLCM, mesafe 1, açı 135°: Σ P(i,j)·(i−μi)(j−μj) / (σi·σj)"
+glcm_d1_a135_energy,glcm,"Lezyon içi simetrik GLCM, mesafe 1, açı 135°: √ASM"
+glcm_d1_a135_homogeneity,glcm,"Lezyon içi simetrik GLCM, mesafe 1, açı 135°: Σ P(i,j) / (1+(i−j)²)"
+glcm_d1_a135_dissimilarity,glcm,"Lezyon içi simetrik GLCM, mesafe 1, açı 135°: Σ P(i,j)·|i−j|"
+glcm_d1_a135_asm,glcm,"Lezyon içi simetrik GLCM, mesafe 1, açı 135°: Σ P(i,j)²"
+glcm_d2_a0_contrast,glcm,"Lezyon içi simetrik GLCM, mesafe 2, açı 0°: Σ P(i,j)·(i−j)²"
+glcm_d2_a0_correlation,glcm,"Lezyon içi simetrik GLCM, mesafe 2, açı 0°: Σ P(i,j)·(i−μi)(j−μj) / (σi·σj)"
+glcm_d2_a0_energy,glcm,"Lezyon içi simetrik GLCM, mesafe 2, açı 0°: √ASM"
+glcm_d2_a0_homogeneity,glcm,"Lezyon içi simetrik GLCM, mesafe 2, açı 0°: Σ P(i,j) / (1+(i−j)²)"
+glcm_d2_a0_dissimilarity,glcm,"Lezyon içi simetrik GLCM, mesafe 2, açı 0°: Σ P(i,j)·|i−j|"
+glcm_d2_a0_asm,glcm,"Lezyon içi simetrik GLCM, mesafe 2, açı 0°: Σ P(i,j)²"
+glcm_d2_a45_contrast,glcm,"Lezyon içi simetrik GLCM, mesafe 2, açı 45°: Σ P(i,j)·(i−j)²"
+glcm_d2_a45_correlation,glcm,"Lezyon içi simetrik GLCM, mesafe 2, açı 45°: Σ P(i,j)·(i−μi)(j−μj) / (σi·σj)"
+glcm_d2_a45_energy,glcm,"Lezyon içi simetrik GLCM, mesafe 2, açı 45°: √ASM"
+glcm_d2_a45_homogeneity,glcm,"Lezyon içi simetrik GLCM, mesafe 2, açı 45°: Σ P(i,j) / (1+(i−j)²)"
+glcm_d2_a45_dissimilarity,glcm,"Lezyon içi simetrik GLCM, mesafe 2, açı 45°: Σ P(i,j)·|i−j|"
+glcm_d2_a45_asm,glcm,"Lezyon içi simetrik GLCM, mesafe 2, açı 45°: Σ P(i,j)²"
+glcm_d2_a90_contrast,glcm,"Lezyon içi simetrik GLCM, mesafe 2, açı 90°: Σ P(i,j)·(i−j)²"
+glcm_d2_a90_correlation,glcm,"Lezyon içi simetrik GLCM, mesafe 2, açı 90°: Σ P(i,j)·(i−μi)(j−μj) / (σi·σj)"
+glcm_d2_a90_energy,glcm,"Lezyon içi simetrik GLCM, mesafe 2, açı 90°: √ASM"
+glcm_d2_a90_homogeneity,glcm,"Lezyon içi simetrik GLCM, mesafe 2, açı 90°: Σ P(i,j) / (1+(i−j)²)"
+glcm_d2_a90_dissimilarity,glcm,"Lezyon içi simetrik GLCM, mesafe 2, açı 90°: Σ P(i,j)·|i−j|"
+glcm_d2_a90_asm,glcm,"Lezyon içi simetrik GLCM, mesafe 2, açı 90°: Σ P(i,j)²"
+glcm_d2_a135_contrast,glcm,"Lezyon içi simetrik GLCM, mesafe 2, açı 135°: Σ P(i,j)·(i−j)²"
+glcm_d2_a135_correlation,glcm,"Lezyon içi simetrik GLCM, mesafe 2, açı 135°: Σ P(i,j)·(i−μi)(j−μj) / (σi·σj)"
+glcm_d2_a135_energy,glcm,"Lezyon içi simetrik GLCM, mesafe 2, açı 135°: √ASM"
+glcm_d2_a135_homogeneity,glcm,"Lezyon içi simetrik GLCM, mesafe 2, açı 135°: Σ P(i,j) / (1+(i−j)²)"
+glcm_d2_a135_dissimilarity,glcm,"Lezyon içi simetrik GLCM, mesafe 2, açı 135°: Σ P(i,j)·|i−j|"
+glcm_d2_a135_asm,glcm,"Lezyon içi simetrik GLCM, mesafe 2, açı 135°: Σ P(i,j)²"
+lbp_p8_r1_bin0,lbp,"Uniform LBP (8 komşu, yarıçap 1) histogramında 0. kutunun oranı"
+lbp_p8_r1_bin1,lbp,"Uniform LBP (8 komşu, yarıçap 1) histogramında 1. kutunun oranı"
+lbp_p8_r1_bin2,lbp,"Uniform LBP (8 komşu, yarıçap 1) histogramında 2. kutunun oranı"
+lbp_p8_r1_bin3,lbp,"Uniform LBP (8 komşu, yarıçap 1) histogramında 3. kutunun oranı"
+lbp_p8_r1_bin4,lbp,"Uniform LBP (8 komşu, yarıçap 1) histogramında 4. kutunun oranı"
+lbp_p8_r1_bin5,lbp,"Uniform LBP (8 komşu, yarıçap 1) histogramında 5. kutunun oranı"
+lbp_p8_r1_bin6,lbp,"Uniform LBP (8 komşu, yarıçap 1) histogramında 6. kutunun oranı"
+lbp_p8_r1_bin7,lbp,"Uniform LBP (8 komşu, yarıçap 1) histogramında 7. kutunun oranı"
+lbp_p8_r1_bin8,lbp,"Uniform LBP (8 komşu, yarıçap 1) histogramında 8. kutunun oranı"
+lbp_p8_r1_bin9,lbp,"Uniform LBP (8 komşu, yarıçap 1) histogramında 9. kutunun oranı"
+lbp_p16_r2_bin0,lbp,"Uniform LBP (16 komşu, yarıçap 2) histogramında 0. kutunun oranı"
+lbp_p16_r2_bin1,lbp,"Uniform LBP (16 komşu, yarıçap 2) histogramında 1. kutunun oranı"
+lbp_p16_r2_bin2,lbp,"Uniform LBP (16 komşu, yarıçap 2) histogramında 2. kutunun oranı"
+lbp_p16_r2_bin3,lbp,"Uniform LBP (16 komşu, yarıçap 2) histogramında 3. kutunun oranı"
+lbp_p16_r2_bin4,lbp,"Uniform LBP (16 komşu, yarıçap 2) histogramında 4. kutunun oranı"
+lbp_p16_r2_bin5,lbp,"Uniform LBP (16 komşu, yarıçap 2) histogramında 5. kutunun oranı"
+lbp_p16_r2_bin6,lbp,"Uniform LBP (16 komşu, yarıçap 2) histogramında 6. kutunun oranı"
+lbp_p16_r2_bin7,lbp,"Uniform LBP (16 komşu, yarıçap 2) histogramında 7. kutunun oranı"
+lbp_p16_r2_bin8,lbp,"Uniform LBP (16 komşu, yarıçap 2) histogramında 8. kutunun oranı"
+lbp_p16_r2_bin9,lbp,"Uniform LBP (16 komşu, yarıçap 2) histogramında 9. kutunun oranı"
+lbp_p16_r2_bin10,lbp,"Uniform LBP (16 komşu, yarıçap 2) histogramında 10. kutunun oranı"
+lbp_p16_r2_bin11,lbp,"Uniform LBP (16 komşu, yarıçap 2) histogramında 11. kutunun oranı"
+lbp_p16_r2_bin12,lbp,"Uniform LBP (16 komşu, yarıçap 2) histogramında 12. kutunun oranı"
+lbp_p16_r2_bin13,lbp,"Uniform LBP (16 komşu, yarıçap 2) histogramında 13. kutunun oranı"
+lbp_p16_r2_bin14,lbp,"Uniform LBP (16 komşu, yarıçap 2) histogramında 14. kutunun oranı"
+lbp_p16_r2_bin15,lbp,"Uniform LBP (16 komşu, yarıçap 2) histogramında 15. kutunun oranı"
+lbp_p16_r2_bin16,lbp,"Uniform LBP (16 komşu, yarıçap 2) histogramında 16. kutunun oranı"
+lbp_p16_r2_bin17,lbp,"Uniform LBP (16 komşu, yarıçap 2) histogramında 17. kutunun oranı"
+ring_mean,ring,"Halka içi ortalama I/255; halka R = {0 < D(x) ≤ w}, w = round(oran·√(A/π))"
+ring_std,ring,Halka içi standart sapma
+ring_p10,ring,Halka içi I/255'in 10. yüzdeliği
+ring_p50,ring,Halka içi I/255'in 50. yüzdeliği
+ring_p90,ring,Halka içi I/255'in 90. yüzdeliği
+ring_entropy_bits,ring,"−Σ p_k log₂ p_k, halka histogramı"
+ring_lesion_contrast,ring,(μ_halka − μ_lezyon) / (μ_halka + μ_lezyon)
+ring_glcm_d1_a0_contrast,ring,"Halka içi simetrik GLCM, mesafe 1, açı 0°: Σ P(i,j)·(i−j)²"
+ring_glcm_d1_a0_correlation,ring,"Halka içi simetrik GLCM, mesafe 1, açı 0°: Σ P(i,j)·(i−μi)(j−μj) / (σi·σj)"
+ring_glcm_d1_a0_energy,ring,"Halka içi simetrik GLCM, mesafe 1, açı 0°: √ASM"
+ring_glcm_d1_a0_homogeneity,ring,"Halka içi simetrik GLCM, mesafe 1, açı 0°: Σ P(i,j) / (1+(i−j)²)"
+ring_glcm_d1_a0_dissimilarity,ring,"Halka içi simetrik GLCM, mesafe 1, açı 0°: Σ P(i,j)·|i−j|"
+ring_glcm_d1_a0_asm,ring,"Halka içi simetrik GLCM, mesafe 1, açı 0°: Σ P(i,j)²"
+ring_glcm_d1_a45_contrast,ring,"Halka içi simetrik GLCM, mesafe 1, açı 45°: Σ P(i,j)·(i−j)²"
+ring_glcm_d1_a45_correlation,ring,"Halka içi simetrik GLCM, mesafe 1, açı 45°: Σ P(i,j)·(i−μi)(j−μj) / (σi·σj)"
+ring_glcm_d1_a45_energy,ring,"Halka içi simetrik GLCM, mesafe 1, açı 45°: √ASM"
+ring_glcm_d1_a45_homogeneity,ring,"Halka içi simetrik GLCM, mesafe 1, açı 45°: Σ P(i,j) / (1+(i−j)²)"
+ring_glcm_d1_a45_dissimilarity,ring,"Halka içi simetrik GLCM, mesafe 1, açı 45°: Σ P(i,j)·|i−j|"
+ring_glcm_d1_a45_asm,ring,"Halka içi simetrik GLCM, mesafe 1, açı 45°: Σ P(i,j)²"
+ring_glcm_d1_a90_contrast,ring,"Halka içi simetrik GLCM, mesafe 1, açı 90°: Σ P(i,j)·(i−j)²"
+ring_glcm_d1_a90_correlation,ring,"Halka içi simetrik GLCM, mesafe 1, açı 90°: Σ P(i,j)·(i−μi)(j−μj) / (σi·σj)"
+ring_glcm_d1_a90_energy,ring,"Halka içi simetrik GLCM, mesafe 1, açı 90°: √ASM"
+ring_glcm_d1_a90_homogeneity,ring,"Halka içi simetrik GLCM, mesafe 1, açı 90°: Σ P(i,j) / (1+(i−j)²)"
+ring_glcm_d1_a90_dissimilarity,ring,"Halka içi simetrik GLCM, mesafe 1, açı 90°: Σ P(i,j)·|i−j|"
+ring_glcm_d1_a90_asm,ring,"Halka içi simetrik GLCM, mesafe 1, açı 90°: Σ P(i,j)²"
+ring_glcm_d1_a135_contrast,ring,"Halka içi simetrik GLCM, mesafe 1, açı 135°: Σ P(i,j)·(i−j)²"
+ring_glcm_d1_a135_correlation,ring,"Halka içi simetrik GLCM, mesafe 1, açı 135°: Σ P(i,j)·(i−μi)(j−μj) / (σi·σj)"
+ring_glcm_d1_a135_energy,ring,"Halka içi simetrik GLCM, mesafe 1, açı 135°: √ASM"
+ring_glcm_d1_a135_homogeneity,ring,"Halka içi simetrik GLCM, mesafe 1, açı 135°: Σ P(i,j) / (1+(i−j)²)"
+ring_glcm_d1_a135_dissimilarity,ring,"Halka içi simetrik GLCM, mesafe 1, açı 135°: Σ P(i,j)·|i−j|"
+ring_glcm_d1_a135_asm,ring,"Halka içi simetrik GLCM, mesafe 1, açı 135°: Σ P(i,j)²"
+posterior_lateral_ratio,acoustic,Lezyon altı bölge ortalaması / yan-arka bölgeler ortalaması
+ring_minus_lesion_mean,acoustic,Sabit genişlikli dış bant ortalaması − lezyon ortalaması
+boundary_gradient_mean,acoustic,Lezyon kenar piksellerinde Sobel gradyan büyüklüğü ortalaması

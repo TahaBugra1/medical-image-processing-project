@@ -2,37 +2,127 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
+from typing import Any
+
+import cv2
 import numpy as np
+import yaml
 from scipy import ndimage
 from skimage.feature import graycoprops, local_binary_pattern
 from skimage.measure import perimeter as mask_perimeter, regionprops
 
+from busbra.paths import PROJECT_ROOT
 
-def _glcm_features(image: np.ndarray, lesion: np.ndarray) -> dict[str, float]:
-    """Average symmetric 16-level GLCM properties over four directions and two distances."""
-    levels = 16
+CONFIG_PATH = PROJECT_ROOT / "configs" / "handcrafted.yaml"
+GLCM_PROPERTIES = ("contrast", "correlation", "energy", "homogeneity", "dissimilarity", "ASM")
+
+
+@lru_cache(maxsize=1)
+def default_params() -> dict[str, Any]:
+    with open(CONFIG_PATH, encoding="utf-8") as handle:
+        return yaml.safe_load(handle)
+
+
+def _glcm_offsets(distance: int) -> dict[int, tuple[int, int]]:
+    """Row/column offsets per angle in degrees; symmetric GLCM, so 45 equals down-left."""
+    return {0: (0, distance), 45: (distance, -distance), 90: (distance, 0), 135: (distance, distance)}
+
+
+def _glcm_features(
+    image: np.ndarray, lesion: np.ndarray, levels: int, distances: list[int], prefix: str = "glcm"
+) -> dict[str, float]:
+    """Symmetric GLCM properties for every distance and angle, kept separate (not averaged)."""
     quantized = image.astype(np.int32) // (256 // levels)
     height, width = image.shape
-    matrices = []
-    for distance in (1, 2):
-        for dy, dx in ((0, distance), (distance, 0), (distance, distance), (distance, -distance)):
-            y = slice(0, height - dy)
-            other_y = slice(dy, height)
-            x = slice(max(0, -dx), min(width, width - dx))
-            other_x = slice(max(0, dx), min(width, width + dx))
-            if height <= dy or width <= abs(dx):
-                continue
-            inside = lesion[y, x] & lesion[other_y, other_x]
+    features = {}
+    for distance in distances:
+        for angle, (dy, dx) in _glcm_offsets(distance).items():
+            names = [f"{prefix}_d{distance}_a{angle}_{name.lower()}" for name in GLCM_PROPERTIES]
+            inside = np.zeros((0, 0), dtype=bool)
+            if height > dy and width > abs(dx):
+                y = slice(0, height - dy)
+                other_y = slice(dy, height)
+                x = slice(max(0, -dx), min(width, width - dx))
+                other_x = slice(max(0, dx), min(width, width + dx))
+                inside = lesion[y, x] & lesion[other_y, other_x]
             if not inside.any():
+                features.update(dict.fromkeys(names, np.nan))
                 continue
             pair_ids = quantized[y, x][inside] * levels + quantized[other_y, other_x][inside]
             counts = np.bincount(pair_ids, minlength=levels**2).reshape(levels, levels)
-            matrices.append(counts + counts.T)
-    properties = ("contrast", "correlation", "energy", "homogeneity", "dissimilarity", "ASM")
-    if not matrices:
-        return {f"glcm_{name.lower()}": np.nan for name in properties}
-    glcm = np.stack(matrices, axis=-1)[:, :, None, :]
-    return {f"glcm_{name.lower()}": float(graycoprops(glcm, name).mean()) for name in properties}
+            glcm = (counts + counts.T)[:, :, None, None]
+            for name, prop in zip(names, GLCM_PROPERTIES):
+                features[name] = float(graycoprops(glcm, prop)[0, 0])
+    return features
+
+
+def _contour_features(lesion: np.ndarray, resample: int, fourier_coefficients: int,
+                      radial_bins: int) -> dict[str, float]:
+    """Radial-length and Fourier descriptors of the largest outer contour."""
+    contours, _ = cv2.findContours(lesion.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    points = max(contours, key=cv2.contourArea)[:, 0, :].astype(float)
+    step = np.r_[0.0, np.cumsum(np.hypot(*np.diff(np.vstack((points, points[:1])), axis=0).T))]
+    samples = np.linspace(0, step[-1], resample, endpoint=False)
+    closed = np.vstack((points, points[:1]))
+    x = np.interp(samples, step, closed[:, 0])
+    y = np.interp(samples, step, closed[:, 1])
+
+    radial = np.hypot(x - x.mean(), y - y.mean())
+    radial = radial / radial.max()
+    radial_mean = float(radial.mean())
+    histogram = np.histogram(radial, bins=radial_bins, range=(0, 1))[0] / resample
+    occupied = histogram[histogram > 0]
+    above = radial[radial > radial_mean] - radial_mean
+    features = {
+        "shape_radial_mean": radial_mean,
+        "shape_radial_std": float(radial.std()),
+        "shape_radial_entropy_bits": float(-np.sum(occupied * np.log2(occupied))),
+        "shape_radial_area_ratio": float(above.sum() / (resample * radial_mean)),
+        "shape_radial_roughness": float(np.abs(np.diff(np.r_[radial, radial[:1]])).mean()),
+    }
+
+    spectrum = np.abs(np.fft.fft(x + 1j * y))
+    scale = max(spectrum[1], spectrum[-1]) or np.nan
+    for index in range(2, fourier_coefficients + 2):
+        features[f"shape_fourier_{index}"] = float((spectrum[index] + spectrum[-index]) / scale)
+    return features
+
+
+def _ring_features(
+    image: np.ndarray, lesion: np.ndarray, lesion_mean: float, width_ratio: float,
+    glcm_levels: int, glcm_distances: list[int],
+) -> dict[str, float]:
+    """Peritumoral band of width ``width_ratio`` times the equivalent radius."""
+    width = max(1, round(width_ratio * np.sqrt(lesion.sum() / np.pi)))
+    distance = ndimage.distance_transform_edt(~lesion)
+    ring = (distance > 0) & (distance <= width)
+    names = ["ring_mean", "ring_std", "ring_p10", "ring_p50", "ring_p90", "ring_entropy_bits",
+             "ring_lesion_contrast"]
+    if not ring.any():
+        features = dict.fromkeys(names, np.nan)
+        empty = np.zeros_like(lesion)
+        features.update(_glcm_features(image, empty, glcm_levels, glcm_distances, "ring_glcm"))
+        return features
+    values = image[ring].astype(float) / 255.0
+    histogram = np.bincount(image[ring], minlength=256) / values.size
+    occupied = histogram[histogram > 0]
+    ring_mean = float(values.mean())
+    p10, p50, p90 = np.percentile(values, (10, 50, 90))
+    features = {
+        "ring_mean": ring_mean,
+        "ring_std": float(values.std()),
+        "ring_p10": float(p10),
+        "ring_p50": float(p50),
+        "ring_p90": float(p90),
+        "ring_entropy_bits": float(-np.sum(occupied * np.log2(occupied))),
+        "ring_lesion_contrast": (ring_mean - lesion_mean) / (ring_mean + lesion_mean)
+        if ring_mean + lesion_mean > 0 else np.nan,
+    }
+    rows, cols = np.nonzero(ring)
+    box = slice(rows.min(), rows.max() + 1), slice(cols.min(), cols.max() + 1)
+    features.update(_glcm_features(image[box], ring[box], glcm_levels, glcm_distances, "ring_glcm"))
+    return features
 
 
 def _acoustic_features(
@@ -40,6 +130,7 @@ def _acoustic_features(
     lesion: np.ndarray,
     bbox: tuple[int, int, int, int],
     lesion_mean: float,
+    ring_px: int,
 ) -> dict[str, float]:
     top, left, bottom, right = bbox
     depth = max(1, (bottom - top) // 2)
@@ -50,7 +141,7 @@ def _acoustic_features(
         image[bottom : bottom + depth, right : right + width].ravel(),
     ))
     lateral_mean = float(lateral.mean()) if lateral.size else np.nan
-    ring = ndimage.binary_dilation(lesion, iterations=5) & ~lesion
+    ring = ndimage.binary_dilation(lesion, iterations=ring_px) & ~lesion
     edge = lesion & ~ndimage.binary_erosion(lesion)
     intensity = image.astype(float) / 255.0
     gradient = np.hypot(ndimage.sobel(intensity, axis=0), ndimage.sobel(intensity, axis=1)) / 8
@@ -63,8 +154,11 @@ def _acoustic_features(
     }
 
 
-def extract_handcrafted(image: np.ndarray, mask: np.ndarray) -> dict[str, float]:
+def extract_handcrafted(
+    image: np.ndarray, mask: np.ndarray, params: dict[str, Any] | None = None
+) -> dict[str, float]:
     """Return shape, intensity, texture and acoustic features for one aligned image."""
+    params = params or default_params()
     if image.dtype != np.uint8 or image.ndim != 2 or image.shape != mask.shape:
         raise ValueError("Expected a grayscale uint8 image and an aligned 2D mask.")
     lesion = mask != 0
@@ -91,19 +185,23 @@ def extract_handcrafted(image: np.ndarray, mask: np.ndarray) -> dict[str, float]
         "shape_depth_width_ratio": (bottom - top) / (right - left),
         "shape_eccentricity": float(region.eccentricity),
         "shape_perimeter_to_convex_perimeter": perimeter / convex_perimeter if convex_perimeter else np.nan,
+        "shape_extent": float(region.extent),
+        "shape_orientation_deg": float(np.degrees(abs(region.orientation))),
         "intensity_mean": mean,
         "intensity_std": std,
         "intensity_skewness": float(np.mean(standardized**3)),
         "intensity_excess_kurtosis": float(np.mean(standardized**4) - 3) if std else 0.0,
         "intensity_entropy_bits": float(-np.sum(occupied * np.log2(occupied))),
     }
+    features.update(_contour_features(lesion, **params["contour"]))
     for percentile, value in zip((10, 25, 50, 75, 90), np.percentile(inside, (10, 25, 50, 75, 90))):
         features[f"intensity_p{percentile}"] = float(value)
 
     cropped_image = image[top:bottom, left:right]
     cropped_lesion = lesion[top:bottom, left:right]
-    features.update(_glcm_features(cropped_image, cropped_lesion))
-    for points, radius in ((8, 1), (16, 2)):
+    features.update(_glcm_features(cropped_image, cropped_lesion, **params["glcm"]))
+    for lbp_params in params["lbp"]:
+        points, radius = lbp_params["points"], lbp_params["radius"]
         # Retain neighboring image pixels while computing LBP around the lesion.
         patch_y = slice(max(0, top - radius), bottom + radius)
         patch_x = slice(max(0, left - radius), right + radius)
@@ -111,5 +209,9 @@ def extract_handcrafted(image: np.ndarray, mask: np.ndarray) -> dict[str, float]
         counts = np.bincount(lbp[lesion[patch_y, patch_x]].astype(int), minlength=points + 2)
         for index, count in enumerate(counts):
             features[f"lbp_p{points}_r{radius}_bin{index}"] = float(count / area)
-    features.update(_acoustic_features(image, lesion, region.bbox, mean))
+    if params["ring"]["enabled"]:
+        ring_params = {key: value for key, value in params["ring"].items() if key != "enabled"}
+        features.update(_ring_features(image, lesion, mean, **ring_params))
+    ring_px = params["acoustic"]["ring_px"]
+    features.update(_acoustic_features(image, lesion, region.bbox, mean, ring_px))
     return features

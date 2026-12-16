@@ -1,0 +1,17 @@
+glcm:
+  levels: 16
+  distances: [1, 2]
+contour:
+  resample: 128
+  fourier_coefficients: 10
+  radial_bins: 20
+lbp:
+  - {points: 8, radius: 1}
+  - {points: 16, radius: 2}
+ring:
+  enabled: true
+  width_ratio: 0.2
+  glcm_levels: 16
+  glcm_distances: [1]
+acoustic:
+  ring_px: 5
