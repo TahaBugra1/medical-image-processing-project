@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 from numbers import Integral
 from pathlib import Path
-from typing import Mapping
+from typing import Any, Mapping
 
 import numpy as np
 import pandas as pd
@@ -94,6 +96,24 @@ def save_feature_table(
     output_path.parent.mkdir(parents=True, exist_ok=True)
     features.to_parquet(output_path, index=False)
     return output_path
+
+
+def write_feature_provenance(table_path: Path, info: Mapping[str, Any]) -> Path:
+    """Write ``<table>.json`` with ``info`` plus file hash and table shape; never overwrites."""
+    table_path = Path(table_path)
+    sidecar = table_path.with_suffix(".json")
+    if sidecar.exists():
+        raise FileExistsError(f"Provenance file already exists: {sidecar}")
+    frame = pd.read_parquet(table_path)
+    record = {
+        **info,
+        "table": table_path.name,
+        "sha256": hashlib.sha256(table_path.read_bytes()).hexdigest(),
+        "n_rows": int(len(frame)),
+        "n_features": int(len(frame.columns) - 1),
+    }
+    sidecar.write_text(json.dumps(record, indent=2, ensure_ascii=False), encoding="utf-8")
+    return sidecar
 
 
 def save_processed_predictions(

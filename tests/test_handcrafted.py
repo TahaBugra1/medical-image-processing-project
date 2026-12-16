@@ -117,6 +117,63 @@ def test_feature_dictionary_covers_every_column():
     assert set(dictionary["group"]) == {"shape", "intensity", "glcm", "lbp", "ring", "acoustic"}
 
 
+def test_glcm_diagonals_follow_haralick_convention():
+    rows, cols = np.indices((32, 32))
+    image = ((rows + cols) % 3 * 100).astype(np.uint8)  # constant along up-right diagonals
+
+    features = extract_handcrafted(image, np.ones_like(image))
+
+    assert features["glcm_d1_a45_contrast"] == 0
+    assert features["glcm_d1_a135_contrast"] > 0
+
+
+@pytest.mark.parametrize("levels", [10, 12, 24, 256])
+def test_glcm_accepts_levels_that_do_not_divide_256(levels):
+    image = np.arange(256, dtype=np.uint8).reshape(16, 16)
+    params = copy.deepcopy(default_params())
+    params["glcm"]["levels"] = levels
+    params["ring"]["glcm_levels"] = levels
+
+    features = extract_handcrafted(np.pad(image, 20), np.pad(np.ones_like(image), 20), params)
+
+    assert np.isfinite(features["glcm_d1_a0_contrast"])
+    assert np.isfinite(features["ring_glcm_d1_a0_contrast"])
+
+
+@pytest.mark.parametrize("override", [{"rings": {"enabled": False}}, {"ring": {"enable": False}}])
+def test_unknown_override_keys_are_rejected(override):
+    with pytest.raises(ValueError, match="Unknown"):
+        extract_handcrafted(np.full((200, 200), 60, np.uint8), _shape_mask(), override)
+
+
+@pytest.mark.parametrize("levels", [1, 257, 16.0, True])
+def test_glcm_rejects_invalid_levels(levels):
+    params = copy.deepcopy(default_params())
+    params["glcm"]["levels"] = levels
+    with pytest.raises(ValueError, match="levels"):
+        extract_handcrafted(np.full((40, 40), 80, np.uint8), _shape_mask(size=40, scale=0.3), params)
+
+
+def test_partial_params_override_keeps_other_defaults():
+    image = np.full((200, 200), 60, dtype=np.uint8)
+    mask = _shape_mask(spikes=5)
+    full = extract_handcrafted(image, mask)
+
+    partial = extract_handcrafted(image, mask, {"ring": {"enabled": False}})
+
+    assert not any(key.startswith(("ring_mean", "ring_glcm_")) for key in partial)
+    assert partial == {key: value for key, value in full.items() if key in partial}
+
+
+def test_default_params_returns_an_independent_copy():
+    params = default_params()
+    params["glcm"]["levels"] = 8
+    params["lbp"].clear()
+
+    assert default_params()["glcm"]["levels"] == 16
+    assert len(default_params()["lbp"]) == 2
+
+
 def test_handcrafted_features_require_nonempty_expert_mask():
     image = np.zeros((4, 4), dtype=np.uint8)
     with pytest.raises(ValueError, match="empty"):

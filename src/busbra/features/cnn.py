@@ -6,8 +6,6 @@ The extractor sees exactly the T4 ROI eval input (``build_roi_transforms(train=F
 
 from __future__ import annotations
 
-import hashlib
-import json
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -18,6 +16,7 @@ import torch
 from torch import nn
 from torch.utils.data import DataLoader
 
+from busbra.data.artifacts import write_feature_provenance  # noqa: F401  (re-exported)
 from busbra.data.roi import ROIDataset, build_roi_transforms
 from busbra.experiment import set_seed
 from busbra.models.segmentation import IMAGENET_MEAN, IMAGENET_STD
@@ -97,21 +96,3 @@ def extract_cnn_features(
     table = pd.DataFrame(values, columns=[f"f{i}" for i in range(values.shape[1])])
     table.insert(0, "ID", ids)
     return table
-
-
-def write_feature_provenance(table_path: Path, info: Mapping[str, Any]) -> Path:
-    """Write ``<table>.json`` with ``info`` plus file hash and table shape; never overwrites."""
-    table_path = Path(table_path)
-    sidecar = table_path.with_suffix(".json")
-    if sidecar.exists():
-        raise FileExistsError(f"Provenance file already exists: {sidecar}")
-    frame = pd.read_parquet(table_path)
-    record = {
-        **info,
-        "table": table_path.name,
-        "sha256": hashlib.sha256(table_path.read_bytes()).hexdigest(),
-        "n_rows": int(len(frame)),
-        "n_features": int(len(frame.columns) - 1),
-    }
-    sidecar.write_text(json.dumps(record, indent=2, ensure_ascii=False), encoding="utf-8")
-    return sidecar

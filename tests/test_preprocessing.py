@@ -1,5 +1,6 @@
 import cv2
 import numpy as np
+import pandas as pd
 import pytest
 
 from busbra.preprocessing import METHODS, apply
@@ -77,6 +78,22 @@ def test_clahe_stretches_low_contrast_image():
 def test_chain_applies_filters_left_to_right():
     image = _speckled()
     assert np.array_equal(apply(image, "median+clahe"), apply(apply(image, "median"), "clahe"))
+
+
+def test_figure_picks_one_image_per_patient():
+    from scripts.preprocessing_figure import pick_rows
+
+    meta = pd.DataFrame(
+        {
+            "ID": ["bus_0001-l", "bus_0001-r", "bus_0002-l", "bus_0002-r", "bus_0003-l", "bus_0004-r"],
+            "patient_id": [1, 1, 2, 2, 3, 4],
+            "label": [1, 1, 0, 0, 0, 1],
+        }
+    )
+
+    rows = pick_rows(meta.sample(frac=1, random_state=0), n=2)
+
+    assert [row.ID for row in rows] == ["bus_0002-l", "bus_0003-l", "bus_0001-l", "bus_0004-r"]
 
 
 def test_params_override_configured_values():

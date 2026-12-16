@@ -3,7 +3,8 @@
 Usage:
     python scripts/preprocessing_figure.py --n 2
 
-Rows are images (the first ``n`` benign and ``n`` malignant IDs in sorted order),
+Rows are images (the first ``n`` benign and ``n`` malignant IDs in sorted order,
+one image per patient),
 columns are methods. Each panel is cropped to the lesion bounding box plus a
 margin so that speckle and lesion borders are visible.
 """
@@ -39,6 +40,12 @@ def crop_box(row, shape: tuple[int, int], margin: float) -> tuple[int, int, int,
     return y0, x0, y1, x1
 
 
+def pick_rows(meta, n: int) -> list:
+    """First ``n`` benign then ``n`` malignant images by sorted ID, one image per patient."""
+    ordered = meta.sort_values("ID", kind="mergesort").drop_duplicates("patient_id")
+    return [row for label in (0, 1) for row in ordered[ordered["label"] == label].head(n).itertuples()]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--n", type=int, default=2, help="Images per class.")
@@ -47,8 +54,7 @@ def main() -> int:
     args = parser.parse_args()
 
     root = data_root()
-    meta = load_metadata(root).sort_values("ID", kind="mergesort")
-    rows = [row for label in (0, 1) for row in meta[meta["label"] == label].head(args.n).itertuples()]
+    rows = pick_rows(load_metadata(root), args.n)
 
     apply_style()
     fig, axes = plt.subplots(
