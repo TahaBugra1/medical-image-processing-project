@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import copy
 from functools import lru_cache
-from typing import Any
+from numbers import Integral
+from typing import Any, Mapping
 
 import cv2
 import numpy as np
@@ -19,13 +21,44 @@ GLCM_PROPERTIES = ("contrast", "correlation", "energy", "homogeneity", "dissimil
 
 
 @lru_cache(maxsize=1)
-def default_params() -> dict[str, Any]:
+def _load_config() -> dict[str, Any]:
     with open(CONFIG_PATH, encoding="utf-8") as handle:
         return yaml.safe_load(handle)
 
 
+def default_params() -> dict[str, Any]:
+    """A fresh copy of ``configs/handcrafted.yaml``; editing it never changes the defaults."""
+    return copy.deepcopy(_load_config())
+
+
+def _merge(base: dict[str, Any], override: Mapping[str, Any], where: str = "params") -> dict[str, Any]:
+    """Recursively overlay ``override`` on ``base``; lists and scalars are replaced whole.
+
+    Keys missing from ``base`` are rejected so that a misspelled override cannot be
+    silently ignored.
+    """
+    unknown = sorted(set(override) - set(base))
+    if unknown:
+        raise ValueError(f"Unknown handcrafted setting(s) {unknown} in {where}; choose from {sorted(base)}.")
+    merged = dict(base)
+    for key, value in override.items():
+        if isinstance(value, Mapping) and isinstance(merged[key], dict):
+            merged[key] = _merge(merged[key], value, f"{where}.{key}")
+        else:
+            merged[key] = copy.deepcopy(value)
+    return merged
+
+
 def _glcm_offsets(distance: int) -> dict[int, tuple[int, int]]:
-    """Row/column offsets per angle in degrees; symmetric GLCM, so 45 equals down-left."""
+    """Row/column offsets per angle in degrees, following Haralick et al. (1973).
+
+    Angles are measured in the displayed image (row axis pointing down): 45 degrees is
+    the up-right / down-left diagonal, 135 the up-left / down-right one. Diagonal
+    neighbours at distance ``d`` are ``d`` rows and ``d`` columns away. skimage's
+    ``graycomatrix`` differs on both points (its pi/4 is our 135 degrees and its
+    distance-2 diagonal is rounded to one pixel), so values are comparable only for 0
+    and 90 degrees.
+    """
     return {0: (0, distance), 45: (distance, -distance), 90: (distance, 0), 135: (distance, distance)}
 
 
@@ -33,7 +66,9 @@ def _glcm_features(
     image: np.ndarray, lesion: np.ndarray, levels: int, distances: list[int], prefix: str = "glcm"
 ) -> dict[str, float]:
     """Symmetric GLCM properties for every distance and angle, kept separate (not averaged)."""
-    quantized = image.astype(np.int32) // (256 // levels)
+    if isinstance(levels, bool) or not isinstance(levels, Integral) or not 2 <= levels <= 256:
+        raise ValueError(f"GLCM levels must be an integer between 2 and 256, got {levels!r}.")
+    quantized = image.astype(np.int32) * levels // 256
     height, width = image.shape
     features = {}
     for distance in distances:
@@ -59,7 +94,12 @@ def _glcm_features(
 
 def _contour_features(lesion: np.ndarray, resample: int, fourier_coefficients: int,
                       radial_bins: int) -> dict[str, float]:
-    """Radial-length and Fourier descriptors of the largest outer contour."""
+    """Radial-length and Fourier descriptors of the largest outer contour.
+
+    Only the largest connected component is traced, whereas the regionprops shape
+    features use every foreground pixel; the two differ only for multi-part masks
+    (3 of 1875 BUS-BRA expert masks).
+    """
     contours, _ = cv2.findContours(lesion.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
     points = max(contours, key=cv2.contourArea)[:, 0, :].astype(float)
     step = np.r_[0.0, np.cumsum(np.hypot(*np.diff(np.vstack((points, points[:1])), axis=0).T))]
@@ -155,10 +195,14 @@ def _acoustic_features(
 
 
 def extract_handcrafted(
-    image: np.ndarray, mask: np.ndarray, params: dict[str, Any] | None = None
+    image: np.ndarray, mask: np.ndarray, params: Mapping[str, Any] | None = None
 ) -> dict[str, float]:
-    """Return shape, intensity, texture and acoustic features for one aligned image."""
-    params = params or default_params()
+    """Return shape, intensity, texture and acoustic features for one aligned image.
+
+    ``params`` overrides ``configs/handcrafted.yaml`` section by section, e.g.
+    ``{"ring": {"enabled": False}}``; unspecified values keep their configured defaults.
+    """
+    params = _merge(default_params(), params or {})
     if image.dtype != np.uint8 or image.ndim != 2 or image.shape != mask.shape:
         raise ValueError("Expected a grayscale uint8 image and an aligned 2D mask.")
     lesion = mask != 0

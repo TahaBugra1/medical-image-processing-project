@@ -7,8 +7,8 @@
 
 | | |
 |---|---|
-| **Bitti** | Faz 0, Faz 1 (veri + EDA), Faz 0.5 literatür (Claude + Manus birleşik + PDF turu, 116 kaynak), Faz 2 altyapısı (Rua) + T1 eksikleri (PR #2, CI testleri), **T3 segmentasyon** (U-Net 0.897 ± 0.007, DeepLabV3+ 0.897 ± 0.006 Dice; 5 fold), **R1/R2 kodu** (Rua, PR #3; kesin koşular S2 tablosuyla), **T4 derin sınıflandırma** (ResNet-50 AUC: tüm görüntü 0.898 ± 0.025, ROI 0.915 ± 0.016, ROI + DeepLabV3+ maskesi 0.904 ± 0.020; 5 fold), **T5 CNN öznitelikleri** (dondurulmuş ResNet-50 + 400 koşuluk seçim matrisi; fold başına seçimle AUC: uzman ROI 0.874 ± 0.032, DeepLabV3+ ROI 0.869 ± 0.034) |
-| **Şimdi** | T5'in CNN kısmı bitti (branch `taha/cnn-oznitelik`, PR bekliyor). T5'in tahmin maskeli el yapımı kısmı S2'yi, T6 S1'i bekliyor → **Semih'in S1/S2'si kritik yol** (Rua'nın `features/handcrafted.py`'sini genişletir). Paralelde: Mesut + Murat makale |
+| **Bitti** | Faz 0, Faz 1 (veri + EDA), Faz 0.5 literatür (Claude + Manus birleşik + PDF turu, 116 kaynak), Faz 2 altyapısı (Rua) + T1 eksikleri (PR #2, CI testleri), **T3 segmentasyon** (U-Net 0.897 ± 0.007, DeepLabV3+ 0.897 ± 0.006 Dice; 5 fold), **R1/R2 kodu** (Rua, PR #3; kesin koşular S2 tablosuyla), **T4 derin sınıflandırma** (ResNet-50 AUC: tüm görüntü 0.898 ± 0.025, ROI 0.915 ± 0.016, ROI + DeepLabV3+ maskesi 0.904 ± 0.020; 5 fold), **T5 CNN öznitelikleri** (dondurulmuş ResNet-50 + 400 koşuluk seçim matrisi; fold başına seçimle AUC: uzman ROI 0.874 ± 0.032, DeepLabV3+ ROI 0.869 ± 0.034; PR #6), **S1 ön-işlem filtreleri** (Semih, PR #7: median, bilateral, NLM, SRAD, CLAHE + figür), **S2 el yapımı öznitelikler** (Semih, PR #8: 144 öznitelik + sözlük) |
+| **Şimdi** | S1/S2 küçük düzeltmeleri (branch `taha/s1-s2-duzeltme`). Sonra: temiz commit'ten `handcrafted_expert.parquet` → el yapımı R1/R2 kesin koşuları; T5'in tahmin maskeli el yapımı kısmı; T6 (S1 filtreleriyle ablasyon). Paralelde: Mesut + Murat makale |
 | **Bekleyen** | Teslim tarihi |
 | **Çalışma modu** | ⏱ **Zaman kısıtlı** → §7.1 protokolü geçerli. Zaman kalırsa §7.2 listesi sırayla yapılır. |
 
@@ -313,8 +313,14 @@ Amaç: makalenin Giriş + İlgili Çalışmalar bölümü, yöntem seçimlerinin
 - Eğitim döngüsü T3'te (segmentasyonla birlikte) yazılır.
 
 ### Faz 3 — Ön-işlem
-- [ ] Filtreler + kontrast + ROI kırpma modülü (`src/busbra/preprocessing/`)
-- [ ] Görsel karşılaştırma figürü; ablasyon (Faz 5–6 sonuçlarıyla birlikte)
+- [x] Filtreler + kontrast modülü — S1 (Semih, PR #7, 2026-12-16): `busbra.preprocessing.apply(img, method)`; median, bilateral, NLM, SRAD, CLAHE, `none` ve `+` ile zincir (ör. `srad+clahe`); ayarlar [preprocessing.yaml](configs/preprocessing.yaml). ROI kırpma T4'ten (`busbra.data.roi`).
+- [x] Görsel karşılaştırma figürü [preprocessing_comparison.png](reports/figures/preprocessing_comparison.png) (2 benign + 2 malign, her biri ayrı hasta)
+- [ ] Ablasyon (ham vs filtreli) — T6
+
+Notlar (S1 incelemesi, 2026-12-16):
+- Görüntü başına süre (BUS-BRA, CPU): median ~1 ms, bilateral ~5 ms, CLAHE ~1 ms, SRAD ~180 ms, NLM ~260 ms → T6'da filtrelenmiş görüntüler bir kez hesaplanıp önbelleğe yazılmalı.
+- 20 görüntüde lezyon içi standart sapma (gürültü göstergesi) ham görüntüye göre: median ×0.85, bilateral ×0.84, NLM ×0.84, SRAD ×0.90, CLAHE ×1.81; lezyon ile 5 piksellik çevre bandı arasındaki kontrast: ×0.95 / 0.92 / 0.95 / 0.97 / 1.60 (aynı sırayla). Bu ayarlarla SRAD en hafif yumuşatıcı.
+- Makale için: SRAD formülü Yu ve Acton (2002) ile aynı, ancak başlangıç gürültü düzeyi q0 homojen bir bölgeden değil tüm görüntünün (sıfır olmayan piksellerin) değişim katsayısından tahmin ediliyor ve q0(t) = q0·exp(−ρt) ile azalıyor. Yöntem bölümünde belirtilmeli.
 
 ### Faz 4 — Segmentasyon `[x] bitti (2026-12-09, commit 222a2b7)`
 - [x] U-Net (ResNet34) ve DeepLabV3+ (ResNet34) 5 fold; **out-of-fold tahmin maskeleri** `data/processed/pred_masks/seg_unet_r34/`, `.../seg_deeplabv3plus_r34/` (1875 görüntü)
@@ -330,11 +336,14 @@ Literatürdeki resmi fold sonuçlarıyla tutarlı (A2: U-Net 0.9007 ± 0.0060, D
 Notlar: (1) T6 için — segmentasyon eğitim kodu (`busbra.train`) şu an yalnızca `data.preprocessing: none` kabul ediyor, başka değerde hata veriyor; S1 filtreleri T6'da buraya bağlanmalı. (2) Makale için — cosine öğrenme hızı 100 epoch'a göre ayarlı, erken durdurma ~40. epoch'ta bitirdiği için öğrenme hızı neredeyse hiç azalmadı (sonuçları geçersiz kılmaz; hakem sorarsa bilinmeli).
 
 ### Faz 5 — Özellik çıkarımı
-- [ ] El yapımı öznitelikler (uzman maskesi ile başla, tahmin maskesi gelince tekrar)
+- [~] El yapımı öznitelikler — S2 (Semih, PR #8, 2026-12-16; Rua'nın koduna eklendi): uzman maskesiyle 1875 × 144 öznitelik (şekil 24, yoğunluk 10, GLCM 48, LBP 28, lezyon çevresi 31, akustik 3); eksik/sonsuz/sabit sütun yok. Ayarlar [handcrafted.yaml](configs/handcrafted.yaml); tablonun yanına ayar + commit kaydı (`.json`) yazılır. Kalan: tabloyu temiz commit'ten üretmek; tahmin maskesiyle tablo (T5)
+  - Makale için GLCM açı tanımı: Haralick (1973) — 45° görüntüde sağ-yukarı köşegen, köşegende `d` mesafesi `d` satır + `d` sütun. skimage `graycomatrix` 45°/135°'yi ters adlandırır ve 2 piksellik köşegeni 1 piksele yuvarlar (doğrulandı: 0° ve 90° birebir aynı, köşegenler bu iki fark kadar farklı).
+  - 3 uzman maskesi iki parçalı: alan/doluluk gibi öznitelikler iki parçayı, radyal/Fourier kontur öznitelikleri yalnızca büyük parçayı kullanır (1875'te 3, etkisi ihmal edilebilir).
+  - T5 tahmin maskeli kısım için: boş tahmin maskesinde çıkarım hata verir, tek piksellik maske anlamsız değerler üretir (uzman maskelerinin en küçüğü 511 piksel) → T5'te ele alınacak.
 - [x] Derin öznitelikler (ROI) — T5 (2026-12-15, commit 34fb414; koşular temiz ağaçta)
   - Öznitelik: dondurulmuş ImageNet `resnet50.tv_in1k` (eğitim yok), T4'ün ROI kırpması (%20 pay, 256 letterbox), GAP → 2048 boyut; TF32 kapalı, aynı tablo yeniden çıkarılınca bit düzeyinde aynı. Tablolar `data/processed/features/cnn_r50in1k_{expert,pred_seg_deeplabv3plus_r34}.parquet`.
   - Sınıflandırma: Faz 6 matrisi (aşağıda) uzman tablosunda; her foldda yalnızca o foldun validation AUC'siyle seçilen yapılandırma tahmin maskesi tablosunda yeniden eğitildi (5 koşu). Tablolar [uzman](reports/tables/cnn_r50in1k_expert/fold_selection_summary.csv), [tahmin maskesi](reports/tables/cnn_r50in1k_pred_seg_deeplabv3plus_r34/fold_selection_summary.csv).
-- [ ] Öznitelik sözlüğü (ad, grup, formül) → makalenin denklemleri buradan
+- [x] Öznitelik sözlüğü (ad, grup, formül) → [handcrafted_feature_dictionary.csv](reports/tables/handcrafted_feature_dictionary.csv); makalenin denklemleri buradan
 
 T5 sonuçları (CNN öznitelikleri, fold başına seçim, 5 fold):
 
@@ -476,3 +485,4 @@ GPU süresi (~40 saat → ~8–10 saat):
 | 2026-12-14 | T5: CNN öznitelikleri **dondurulmuş ImageNet ResNet-50** (`resnet50.tv_in1k`, eğitim yok), ROI üzerinde, tek tablo; eski sözleşme (T4 ince ayarlı 5 modelin out-of-fold çıktıları) kaldırıldı | Eski sözleşme geçersizdi: satırlar 5 ayrı modelden geldiği için öznitelik uzayları farklı; ayrıca fold k testinde eğitim satırları, fold k test görüntülerini etiketleriyle görmüş modellerden geliyordu (dolaylı sızıntı). Dondurulmuş model etiket görmez, tek uzay verir, PLAN §4.3 ile aynıdır |
 | 2026-12-14 | **Fold başına seçim kuralı (proje geneli; T7'de el yapımı ve birleşik tablolar için de geçerli):** her test foldu j için yapılandırma yalnızca fold j'nin kendi `validation_auc`'siyle seçilir; eşitlikte küçük k, sonra config sırası. Manşet sonuç: seçilen yapılandırmaların kendi test foldlarındaki metrikleri | 5 foldun validation ortalamasıyla seçmek CLAUDE.md kural 3'ü ihlal eder: her test foldunun %41–50'si başka foldun validation'ında (855/1875 görüntü) |
 | 2026-12-14 | T5 tahmin maskesi senaryosu: tahmin maskesi tablosunda **yeniden fit**; fold j'de kullanılan yapılandırma fold j'nin uzman tablosu validation'ında seçilendir (5 koşu) | Tam otomatik sistem senaryosu; yöntem seçimine tahmin maskesi testi karışmaz. T4 `cls_r50_roi_predmask`'tan farkı: orada model uzman maskesiyle eğitilip yalnızca test tahmin maskesiyle yapıldı; makalede ayrı adlarla yazılır, sayılar doğrudan kıyaslanmaz |
+| 2026-12-17 | S1 (PR #7) ve S2 (PR #8) incelemeden sonra Semih'e geri gönderilmeden birleştirildi; küçük düzeltmeler Taha'nın `taha/s1-s2-duzeltme` branch'inde (GLCM seviye kontrolü, ayarların kısmen değiştirilebilmesi, tablo yanında ayar/commit kaydı, sözlüğün yalnızca varsayılan çalıştırmada güncellenmesi, figürde hasta başına tek görüntü, README) | İkisinde de sonucu değiştiren hata yoktu (iki bağımsız inceleme + gerçek veride çalıştırma); düzeltmeler mevcut ayarlarla tablo değerlerini değiştirmiyor (bit düzeyinde aynı). Kritik yol beklemedi |
