@@ -1,4 +1,4 @@
-"""Handcrafted grayscale features measured on the expert lesion mask."""
+"""Handcrafted grayscale features measured on a lesion mask (expert or predicted)."""
 
 from __future__ import annotations
 
@@ -207,9 +207,9 @@ def extract_handcrafted(
         raise ValueError("Expected a grayscale uint8 image and an aligned 2D mask.")
     lesion = mask != 0
     if not lesion.any():
-        raise ValueError("The expert mask is empty.")
+        raise ValueError("The lesion mask is empty.")
 
-    # Give all foreground components a single label so no expert annotation is discarded.
+    # Give all foreground components a single label so no part of the mask is discarded.
     region, = regionprops(lesion.astype(np.uint8))
     area = float(region.area)
     perimeter = float(region.perimeter)

@@ -110,10 +110,10 @@ python scripts/extract_handcrafted.py
 
 Her sütunun adı, grubu ve formülü
 [handcrafted_feature_dictionary.csv](reports/tables/handcrafted_feature_dictionary.csv)
-dosyasındadır. Bu dosya yalnızca varsayılan tablo (`data/processed`,
-`handcrafted_expert`) üretilirken güncellenir; başka `--output-root` veya
-`--name` ile yapılan deneme çalıştırmaları sözlüğü kendi tablolarının yanına
-`<ad>_dictionary.csv` olarak yazar.
+dosyasındadır. Bu dosya yalnızca varsayılan uzman tablosu (`data/processed`,
+`handcrafted_expert`) üretilirken güncellenir. Diğer bütün çalıştırmalar (tahmin
+maskeli tablo, başka `--output-root` veya `--name`) sözlüğü kendi tablolarının
+yanına `<ad>_dictionary.csv` olarak yazar.
 
 | Grup | Hesaplama |
 |---|---|
@@ -130,6 +130,18 @@ R2 komutunda yöntem, özellik sayısı, model ve fold filtreleri isteğe bağl�
 $features = 'data/processed/features/handcrafted_expert.parquet'
 python scripts/run_classical.py --features $features --model logistic_regression --fold 1 --output-root outputs/expert_example/r1
 python scripts/run_selection_matrix.py --features $features --method anova --k 5 --model logistic_regression --fold 1 --output-root outputs/expert_example/r2
+```
+
+### Tahmin maskeleriyle el yapımı tablo
+
+Tam otomatik senaryo için aynı öznitelikler DeepLabV3+ tahmin maskelerinden de
+çıkarılır. Her görüntünün maskesi kendi test foldunun modelinden
+(`data/processed/pred_masks/seg_deeplabv3plus_r34/fold_<k>/`) okunur. Tablo
+`handcrafted_pred_seg_deeplabv3plus_r34.parquet` adını alır; `.json` kaydında
+`mask_source: pred:seg_deeplabv3plus_r34` yazar.
+
+```powershell
+python scripts/extract_handcrafted.py --mask-source pred:seg_deeplabv3plus_r34
 ```
 
 ## Atıf
