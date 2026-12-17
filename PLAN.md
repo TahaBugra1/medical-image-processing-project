@@ -8,7 +8,7 @@
 | | |
 |---|---|
 | **Bitti** | Faz 0, Faz 1 (veri + EDA), Faz 0.5 literatür (Claude + Manus birleşik + PDF turu, 116 kaynak), Faz 2 altyapısı (Rua) + T1 eksikleri (PR #2, CI testleri), **T3 segmentasyon** (U-Net 0.897 ± 0.007, DeepLabV3+ 0.897 ± 0.006 Dice; 5 fold), **R1/R2 kodu** (Rua, PR #3; kesin koşular S2 tablosuyla), **T4 derin sınıflandırma** (ResNet-50 AUC: tüm görüntü 0.898 ± 0.025, ROI 0.915 ± 0.016, ROI + DeepLabV3+ maskesi 0.904 ± 0.020; 5 fold), **T5 CNN öznitelikleri** (dondurulmuş ResNet-50 + 400 koşuluk seçim matrisi; fold başına seçimle AUC: uzman ROI 0.874 ± 0.032, DeepLabV3+ ROI 0.869 ± 0.034; PR #6), **S1 ön-işlem filtreleri** (Semih, PR #7: median, bilateral, NLM, SRAD, CLAHE + figür), **S2 el yapımı öznitelikler** (Semih, PR #8: 144 öznitelik + sözlük), S1/S2 düzeltmeleri (PR #9), **T5 el yapımı öznitelikler** (uzman ve DeepLabV3+ maskeli tablolar + 400 koşuluk seçim matrisi; fold başına seçimle AUC: uzman maskesi 0.928 ± 0.032, DeepLabV3+ maskesi 0.873 ± 0.036) |
-| **Şimdi** | T6 (S1 filtreleriyle ablasyon) tasarımı, sonra T7 (analiz). Ekip (2026-12-18): Rua → cihaz bazında analiz ve istatistik testleri (T7 hazırlığı); Semih → filtrelenmiş görüntülerin önbelleğe yazılması (T6 hazırlığı) ve makale için S1/S2 yöntem notu. Mesut + Murat: makale |
+| **Şimdi** | T6 (S1 filtreleriyle ablasyon) tasarımı, sonra T7 (analiz). Ekip (2026-12-18, §1.2): Rua → R3 cihaz bazında analiz, R4 istatistik testleri (T7 hazırlığı); Semih → S3 filtrelenmiş görüntü önbelleği (T6 hazırlığı), S4 makale için S1/S2 yöntem notu. Ayrıntılar GitHub issue'larında (#12–#15). Mesut + Murat: makale |
 | **Bekleyen** | Teslim tarihi |
 | **Çalışma modu** | ⏱ **Zaman kısıtlı** → §7.1 protokolü geçerli. Zaman kalırsa §7.2 listesi sırayla yapılır. |
 
@@ -51,21 +51,25 @@
 
 ### 1.2 Branch'ler ve bağımlılıklar
 
-İlke: **Taha kimseyi beklemez.** Semih ve Rua'ya, Taha'nın ana yolunu tıkamayan, en fazla 2'şer bağımsız iş verilir. Taha'nın sırası, ihtiyaç duyduğu dış çıktılar hazır olduktan sonraya denk gelecek şekilde dizilir.
+İlke: **Taha kimseyi beklemez.** Semih ve Rua'ya, Taha'nın ana yolunu tıkamayan bağımsız işler verilir (her turda en fazla 2'şer). Taha'nın sırası, ihtiyaç duyduğu dış çıktılar hazır olduktan sonraya denk gelecek şekilde dizilir. İkinci tur (S3, S4, R3, R4) 2026-12-18'de verildi; her işin ayrıntısı kendi GitHub issue'sunda.
 
-**Semih (2 iş, CPU)**
+**Semih (4 iş, CPU)**
 
 | # | Branch | Klasör | Ne yapar | Bekler mi? |
 |---|---|---|---|---|
 | S1 | `semih/onislem-filtreler` | `preprocessing/` | Median, bilateral, NLM, SRAD, CLAHE; `apply(img, method)` arayüzü + görsel karşılaştırma figürü + testler | Hayır, hemen başlar |
 | S2 | `semih/ozellik-cikarimi` | `features/` | Şekil + doku (GLCM, LBP) + first-order + posterior öznitelikler; uzman maskeleriyle `handcrafted_expert.parquet`; öznitelik sözlüğü (ad, formül). **Öncelik şekil öznitelikleri** (convexity/solidity, kenar düzensizliği, yön / en-boy oranı); **GLCM'de açılar ayrı tutulur, ortalaması alınmaz** (bkz. Faz 0.5 çıkarımları) | Hayır (uzman maskeleri hazır) |
+| S3 | `semih/onislem-onbellek` | `preprocessing/` + `scripts/` | T6 hazırlığı (issue #14): seçilen filtreyi (ör. `srad+clahe`) 1875 görüntüye bir kez uygulayıp `data/processed/preprocessed/<yöntem>/<ID>.png` olarak yazan script; tam görüntüye uygulanır, ham veriye dokunmaz, üstüne yazmaz; yanında ayar + commit kaydı (`.json`); T6 için okuma fonksiyonu + testler | Hayır (S1 hazır) |
+| S4 | `semih/yontem-notu` | `reports/makale/` | Makale için S1/S2 yöntem notu (issue #15): her filtre ve öznitelik grubunun ne ölçtüğü, formülü, ayarları, kaynağı; Faz 3/5 notlarındaki uyarılar (SRAD q0, GLCM açı tanımı, iki parçalı maskeler). Mesut + Murat Yöntem bölümünü buradan yazar | Hayır |
 
-**Rua (2 iş, CPU)** — ayrıca Faz 2 altyapısının büyük kısmını yaptı ✅ (`23cc51c`)
+**Rua (4 iş, CPU)** — ayrıca Faz 2 altyapısının büyük kısmını yaptı ✅ (`23cc51c`)
 
 | # | Branch | Klasör | Ne yapar | Bekler mi? |
 |---|---|---|---|---|
 | R1 | `rua/klasik-siniflandirma` | `classical/` | Nested CV pipeline (scaler → seçim → sınıflandırıcı), SVM/RF/KNN/LR/XGBoost, eşik validation'da | Hayır: EDA ölçümleri (`lesion_stats.parquet`) + hazır `busbra.metrics` ve `make_fold_split` ile hemen başlar |
 | R2 | `rua/ozellik-secimi` | `classical/` | ANOVA, MI, mRMR, RFE, LASSO, RF önemi, PCA; seçim × k × sınıflandırıcı deney matrisi + kararlılık tablosu | S2'nin tablosu gelene kadar EDA ölçümleriyle çalışır |
+| R3 | `rua/cihaz-analizi` | `src/busbra/` + `scripts/` | T7 hazırlığı (issue #12): görüntü başına tahminlerden gruba göre (cihaz: `Device`, BI-RADS: `BIRADS`) duyarlılık, özgüllük, malign kaçırma oranı (%95 GA, Wilson) ve AUC; CSV yazan script + testler. BI-RADS yalnızca gruplamada | Hayır: kendi R2 koşularının `predictions.csv`'leriyle denenir |
+| R4 | `rua/istatistik-testleri` | `src/busbra/` | T7 hazırlığı (issue #13): DeLong (AUC farkı), McNemar (kesin), Wilcoxon (eşleştirilmiş) + görüntü skorlarını hasta düzeyine indirme (ortalama) + testler; yeni paket yok (scipy) | Hayır |
 
 **Taha (geri kalan her şey, GPU dahil)**
 
@@ -75,8 +79,8 @@
 | T3 | `taha/segmentasyon` | Eğitim döngüsü + U-Net vs DeepLabV3+ (fold 1 deneme, yalnızca validation → 5 fold), out-of-fold tahmin maskeleri, overlay figürleri | — |
 | T4 | `taha/derin-siniflandirma` | CNN (tüm görüntü / ROI), Grad-CAM, `predictions.csv` | — |
 | T5 | `taha/cnn-oznitelik` | CNN öznitelikleri (`cnn_r50in1k_<maske>.parquet`, dondurulmuş ImageNet ResNet-50) + tahmin maskeleriyle el yapımı öznitelikler (S2 kodu) | S2 kodu (o zamana hazır olur) |
-| T6 | `taha/onislem-ablasyon` | En iyi seg + CNN modelini S1 filtreleriyle yeniden koşmak (ham vs filtreli) | S1 (o zamana hazır olur) |
-| T7 | `taha/analiz` | Faz 8: ana karşılaştırma tablosu, ROC, confusion matrix, DeLong/McNemar/Wilcoxon, **cihaz bazında analiz (zorunlu**: cihaz başına duyarlılık / malign kaçırma oranı, Toshiba vs GE) + BI-RADS alt grupları | R1, R2 sonuçları (son adım) |
+| T6 | `taha/onislem-ablasyon` | En iyi seg + CNN modelini S1 filtreleriyle yeniden koşmak (ham vs filtreli) | S1 (hazır); S3 önbelleği hazırsa kullanılır |
+| T7 | `taha/analiz` | Faz 8: ana karşılaştırma tablosu, ROC, confusion matrix, DeLong/McNemar/Wilcoxon, **cihaz bazında analiz (zorunlu**: cihaz başına duyarlılık / malign kaçırma oranı, Toshiba vs GE) + BI-RADS alt grupları | R1, R2 sonuçları (son adım); R3, R4 araçları |
 | T8 | `taha/ekstra-*` | §7.2 listesi (zaman kalırsa): kaliper temizleme, Attention U-Net, çok görevli model, demo | — |
 
 **Makale (Mesut, Murat — branch yok, beklemeden başlar):** [literatur.md](reports/makale/literatur.md) ile Giriş + İlgili Çalışmalar; EDA figürleri/tablolarıyla Veri Seti bölümü; [MAKALE_KURALLARI.md](reports/makale/MAKALE_KURALLARI.md)'na göre şablon. Yöntem bölümü S1/S2/R1/R2 birleştikçe, Sonuçlar T7'den sonra yazılır.
@@ -85,7 +89,9 @@
 ```
 Taha  : T1 ─ T3 (GPU) ─ T4 (GPU) ─ T5 ─ T6 ─ T7 ─ T8
 Semih : S1 ───────── S2 ──────────────┘(T5'e kod)
+        S3 (T6'ya önbellek), S4 (makaleye yöntem notu) — 2026-12-18
 Rua   :   R1 ──────────── R2 ─────────────────────┘(T7'ye sonuç)
+          R3, R4 (T7'ye analiz araçları) — 2026-12-18
 Makale: Giriş + İlgili Çalışmalar + Veri Seti ─── Yöntem ─── Sonuçlar
 ```
 
@@ -506,3 +512,4 @@ GPU süresi (~40 saat → ~8–10 saat):
 | 2026-12-14 | T5 tahmin maskesi senaryosu: tahmin maskesi tablosunda **yeniden fit**; fold j'de kullanılan yapılandırma fold j'nin uzman tablosu validation'ında seçilendir (5 koşu) | Tam otomatik sistem senaryosu; yöntem seçimine tahmin maskesi testi karışmaz. T4 `cls_r50_roi_predmask`'tan farkı: orada model uzman maskesiyle eğitilip yalnızca test tahmin maskesiyle yapıldı; makalede ayrı adlarla yazılır, sayılar doğrudan kıyaslanmaz |
 | 2026-12-17 | S1 (PR #7) ve S2 (PR #8) incelemeden sonra Semih'e geri gönderilmeden birleştirildi; küçük düzeltmeler Taha'nın `taha/s1-s2-duzeltme` branch'inde (GLCM seviye kontrolü, ayarların kısmen değiştirilebilmesi, tablo yanında ayar/commit kaydı, sözlüğün yalnızca varsayılan çalıştırmada güncellenmesi, figürde hasta başına tek görüntü, README) | İkisinde de sonucu değiştiren hata yoktu (iki bağımsız inceleme + gerçek veride çalıştırma); düzeltmeler mevcut ayarlarla tablo değerlerini değiştirmiyor (bit düzeyinde aynı). Kritik yol beklemedi |
 | 2026-12-17 | T5 el yapımı öznitelikler, yaklaşım A: seçim config'i [feature_selection_handcrafted.yaml](configs/feature_selection_handcrafted.yaml) CNN config'inin kopyası, tek fark öznitelik tablosu (RFE adımı 0.1 = 144'te 14, `n_jobs: 8`); tahmin maskeli tablo `--mask-source pred:seg_deeplabv3plus_r34` ile, her görüntünün maskesi kendi test foldunun modelinden; Dice = 0 olan 6 maske olduğu gibi kullanılır | El yapımı ile CNN sonuçları arasındaki tek fark öznitelik tablosu olsun (öznitelik çıkarımı aşamasının adil karşılaştırması). Elenenler: B (Rua'nın ayarları, RFE turda 1 öznitelik), C (Rua'nın config'i değiştirilmeden; `n_jobs: 1`, 5–7 saat). 17 Aralık süre ölçümü koşuları (fold 1, lojistik regresyon, k = 10; RFE `step: 1`, yani yaklaşım B'nin ayarı) fold 1 test AUC'lerini ekrana yazdı; karar bu sayılara değil CNN ile aynı hattı kullanmaya dayanıyor; koşular silindi ve hiçbir yerde kullanılmadı |
+| 2026-12-18 | Rua ve Semih'e ikinci tur işler: R3 cihaz/BI-RADS alt grup analizi (#12), R4 istatistik testleri (#13), S3 filtrelenmiş görüntü önbelleği (#14), S4 S1/S2 yöntem notu (#15); her iş ayrı branch ve PR, ayrıntılar GitHub issue'larında | Ekip boşta kalmasın; işler Taha'nın yolunu tıkamıyor ve T6/T7'nin tasarımı ne olursa olsun gereken parçalar (dosya yeri, adlar gibi ayrıntılar PR incelemesinde netleşir) |
