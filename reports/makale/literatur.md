@@ -247,10 +247,10 @@ Taha'nın indirdiği 6 PDF okundu (`data/papers/`, git'e girmez): A1, A3, A16, A
 - **Bizim projeyle ilişkisi:** BUS-BRA verisi içeren bulunabilen tek hakemli çok görevli çalışma; segmentasyon özniteliklerini yeniden kullanmanın küçük kazancı (+1.67 puan). İlgili Çalışmalar (çok görevli modeller).
 - **Eksikliği / sınırlılığı:** Havuzlanmış veri, BUS-BRA'ya özgü sonuç yok; bölme düzeyi belirtilmemiş; SD/AUC/specificity yok; λ test sonuçlarıyla (Tablo 10) eşleşiyor → test setinde seçim dışlanamıyor.
 
-#### [A16] Cihaza özgü konformal güvenilirlik (Kinalioglu, 2026) — yalnızca özet
+#### [A16] Cihaza özgü konformal güvenilirlik (Kinalioglu, 2026)
 - **APA 7 künyesi:** Kinalioglu, I. H. (2026). Device-specific conformal reliability under scanner-level acquisition shift in breast ultrasound CAD. *Medical Engineering & Physics, 147*(10), 105009. https://doi.org/10.1088/1873-4030/aeb029
 - **DOI:** 10.1088/1873-4030/aeb029
-- **Tür:** dergi (Crossref yayıncı: IOP Publishing; **yalnızca özet**)
+- **Tür:** dergi (Crossref yayıncı: IOP Publishing; ilk taramada yalnızca özet, 2026-12-08'de tam metin okundu, PDF `data/papers/`)
 - **Veri seti(leri):** BUS-BRA
 - **Görev:** sınıflandırma (tarayıcı kaymasında konformal tahmin)
 - **Yöntem (2–3 cümle):** Üç konformal yöntem ve bir çekimser (abstention) temel model, EfficientNet-B0, ResNet-50 ve ConvNeXt-Tiny ile BUS-BRA'nın bir-cihazı-dışarıda-bırak bölmelerinde test edildi; hasta kümeli bootstrap ve hasta toplu analizlerle sağlamlık kontrolü (özet).
@@ -258,7 +258,7 @@ Taha'nın indirdiği 6 PDF okundu (`data/papers/`, git'e girmez): A1, A3, A16, A
 - **Güncelleme (2026-12-08, tam metin okundu):** Sayılar Özet'te (s. 1) doğru. **Bağlam önemli:** 0.244, normal eğitilmiş bir modelin hata oranı değil; *cihaz-dışarıda-bırak* (LODO: model diğer cihazlarla eğitilip Toshiba'da test edilir) senaryosunda **konformal tahmin kümesinin** malign kaçırma oranı. Makalede "Toshiba'da model malignlerin %24'ünü kaçırıyor" diye yazılmamalı.
 - **Değerlendirme protokolü:** Bir-cihazı-dışarıda-bırak; kaynak bölmeler ve hedef kalibrasyon/test bölmeleri hasta ayrık; hasta düzeyi: evet
 - **Bizim projeyle ilişkisi:** BUS-BRA içinde **cihaz bazında** analiz yapan bulunabilen tek çalışma; Toshiba alt kümesi farklı davranıyor. Tartışma (cihaz alt grubu) ve cihaza göre tabakalama yaparsak Yöntem.
-- **Eksikliği / sınırlılığı:** Yalnızca özet; odak ayırt edicilik değil kapsama/güvenilirlik.
+- **Eksikliği / sınırlılığı:** Odak ayırt edicilik değil kapsama/güvenilirlik.
 
 #### [A17] SLIC süperpiksel + düğüm tabanlı GCN (Trang vd., 2024) — yalnızca özet
 - **APA 7 künyesi:** Trang, K., Ting, F. F., Vuong, B. Q., & Ting, C.-M. (2024). Node-based graph convolutional network with SLIC method for breast cancer ultrasound images classification. *IEEE Access, 12*, 171036–171054. https://doi.org/10.1109/ACCESS.2024.3488188
