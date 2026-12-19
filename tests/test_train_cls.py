@@ -361,7 +361,6 @@ def test_roi_fails_fast_if_pred_masks_missing(fake_busbra, tmp_path, trial, fram
     ("path", "value"),
     [
         (("task",), "segmentation"),
-        (("data", "preprocessing"), "clahe"),
         (("eval", "tta_hflip"), True),
         (("data", "input"), "crop"),
     ],
@@ -431,3 +430,39 @@ def test_configs_differ_only_in_experiment_and_input():
     assert full == roi
     assert full["task"] == "classification"
     assert full["augment"] == seg["augment"]  # no vertical flip (CLAUDE.md rule 6)
+
+
+@pytest.mark.parametrize(("method", "error", "match"), [("gauss", ValueError, "Unknown"), ("clahe", FileNotFoundError, "preprocess_images.py")])
+def test_cls_unknown_preprocessing_and_missing_cache_fail_early(fake_busbra, tmp_path, method, error, match):
+    root, metadata = fake_busbra
+    cfg = _cfg("full")
+    cfg["data"]["preprocessing"] = method
+    with pytest.raises(error, match=match):
+        _run(cfg, root, metadata, tmp_path)
+    assert not (tmp_path / "out").exists()
+
+
+def test_roi_run_with_cache_writes_both_runs(fake_busbra, tmp_path, write_cache, monkeypatch):
+    from collections import Counter
+
+    root, metadata = fake_busbra
+    _write_pred_masks(tmp_path, root, metadata)
+    write_cache(root, metadata, "clahe", tmp_path / PROC)
+    calls = Counter()
+    original = dataset_module.read_preprocessed
+
+    def spy(method, image_id, processed_root=None):
+        assert method == "clahe"
+        calls[image_id] += 1
+        return original(method, image_id, processed_root)
+
+    monkeypatch.setattr(dataset_module, "read_preprocessed", spy)
+    cfg = _cfg("roi")
+    cfg["data"]["preprocessing"] = "clahe"
+    runs = _run(cfg, root, metadata, tmp_path)
+
+    assert set(runs) == {cfg["experiment"], cfg["experiment"] + "_predmask"}
+    split = _split(metadata)
+    # Expert and predicted-mask scenarios read the same test images once each (num_workers=0).
+    assert all(calls[image_id] == 2 for image_id in split.test["ID"])
+    assert all(calls[image_id] >= 2 for image_id in split.validation["ID"])
