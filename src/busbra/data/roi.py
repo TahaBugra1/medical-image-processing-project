@@ -124,10 +124,9 @@ class ROIDataset(BUSBRADataset):
         **kwargs: Any,
     ) -> None:
         kwargs["load_mask"] = True
-        super().__init__(metadata, root, **kwargs)
+        super().__init__(metadata, root, processed_root=processed_root, **kwargs)
         self.mask_source = mask_source
         self._experiment = _parse_source(mask_source)
-        self.processed_root = Path(processed_root) if processed_root is not None else PROCESSED_DIR
         if self._experiment is not None and "fold5" not in self.metadata.columns:
             raise ValueError("Metadata needs a 'fold5' column to read predicted masks.")
 
