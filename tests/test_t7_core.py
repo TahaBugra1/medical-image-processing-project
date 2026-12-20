@@ -89,3 +89,10 @@ def test_refuses_existing_output(setup):
     with pytest.raises(FileExistsError):
         run_core(outputs, tables, out, metadata, **kwargs)
     assert not (out / "stat_tests.csv").exists()
+
+
+def test_tables_open_in_excel_with_turkish_text(setup):
+    outputs, tables, out, metadata, kwargs = setup
+    run_core(outputs, tables, out, metadata, **kwargs)
+    assert all((out / name).read_bytes().startswith(b"\xef\xbb\xbf") for name in
+               ("stat_tests.csv", "device_metrics.csv", "birads_metrics.csv", "seg_device.csv"))

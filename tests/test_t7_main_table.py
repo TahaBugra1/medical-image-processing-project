@@ -50,3 +50,19 @@ def test_refuses_existing_output(tmp_path):
     with pytest.raises(FileExistsError):
         run_main_table(tmp_path / "outputs", tmp_path / "tables", out)
     assert out.read_text(encoding="utf-8") == "x"
+
+
+def test_run_summary_aggregates_training_records(tmp_path):
+    import json
+
+    from scripts.t7_main_table import run_summary
+
+    for fold, dice in zip(range(1, 6), (0.90, 0.89, 0.91, 0.88, 0.92)):
+        run = tmp_path / f"20261219T00000{fold}Z_seg_x_cos60_f{fold}"
+        run.mkdir()
+        (run / "metrics.json").write_text(json.dumps({"dice": dice, "gpu": "x"}), encoding="utf-8")
+        (run / "predictions.csv").write_text("ID\n", encoding="utf-8")
+    summary = run_summary(tmp_path, "seg_x_cos60").set_index("metric")
+    assert summary.loc["dice", "mean"] == pytest.approx(0.90)
+    assert summary.loc["dice", "std"] == pytest.approx(pd.Series([0.90, 0.89, 0.91, 0.88, 0.92]).std())
+    assert summary.loc["dice", "n_folds"] == 5

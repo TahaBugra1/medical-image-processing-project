@@ -58,7 +58,7 @@ def main(argv: list[str] | None = None) -> int:
     metadata = load_metadata(args.root)
     table = threshold_analysis(load_runs(args.outputs, args.experiment, metadata))
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    table.to_csv(args.out, index=False)
+    table.to_csv(args.out, index=False, encoding="utf-8-sig")
     print(table.round(3).to_string(index=False))
     return 0
 

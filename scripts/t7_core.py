@@ -178,7 +178,7 @@ def run_core(
               "birads_metrics": group_tables["BIRADS"], "seg_device": seg_table}
     out_dir.mkdir(parents=True, exist_ok=True)
     for name, table in result.items():
-        table.to_csv(out_dir / f"{name}.csv", index=False)
+        table.to_csv(out_dir / f"{name}.csv", index=False, encoding="utf-8-sig")
     return result
 
 

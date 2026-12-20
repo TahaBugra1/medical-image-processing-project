@@ -21,8 +21,11 @@ from pathlib import Path
 import pandas as pd
 import yaml
 
+import json
+
+from busbra.analysis import find_runs
 from busbra.classical.fold_selection import load_selection_runs, select_per_fold, summarize_selection
-from busbra.experiment import OUTPUTS_DIR
+from busbra.experiment import OUTPUTS_DIR, aggregate_fold_metrics
 from busbra.paths import TABLES_DIR
 
 CLS_METRICS = ("auc", "sensitivity", "specificity", "balanced_accuracy", "f1")
@@ -50,6 +53,14 @@ def rule_a(mean: float, std: float, literature: float) -> str:
     else:
         verdict = "aynı seviye"
     return f"{verdict} (d = {d:+.4f}, s = {std:.4f})"
+
+
+def run_summary(outputs: Path, experiment: str) -> pd.DataFrame:
+    """Fold aggregate of a five-fold experiment's training records (``metrics.json``)."""
+    runs = find_runs(outputs, experiment)
+    return aggregate_fold_metrics(
+        [json.loads((run / "metrics.json").read_text(encoding="utf-8")) for _, run in sorted(runs.items())]
+    )
 
 
 def _counts_for(method: str, counts: Sequence) -> list:
@@ -148,12 +159,14 @@ def run_main_table(outputs: Path, tables_root: Path, out_path: Path, root: Path 
                               method=f"{name} ({label})", detail=_selected_detail(selected),
                               source=f"outputs/{subdir}, fold içi validation seçimi")
 
-    rows += _rows(training("seg_unet_r34"), SEG_METRICS, stage="segmentasyon", method="U-Net (ResNet-34)",
-                  detail="tek model", source="aggregated_metrics.csv: seg_unet_r34",
-                  literature=LIT_A2_ALL[:1])
-    rows += _rows(training("seg_deeplabv3plus_r34"), SEG_METRICS, stage="segmentasyon",
-                  method="DeepLabV3+ (ResNet-34)", detail="tek model",
-                  source="aggregated_metrics.csv: seg_deeplabv3plus_r34", literature=LIT_A2_ALL[1:2])
+    for name, experiment, lit in (("U-Net (ResNet-34)", "seg_unet_r34", LIT_A2_ALL[:1]),
+                                  ("DeepLabV3+ (ResNet-34)", "seg_deeplabv3plus_r34", LIT_A2_ALL[1:2])):
+        rows += _rows(run_summary(outputs, f"{experiment}_cos60"), SEG_METRICS, stage="segmentasyon", method=name,
+                      detail="tek model, ana sonuç (60 epoch, önceden sabit)",
+                      source=f"outputs: {experiment}_cos60 metrics.json", literature=lit)
+        rows += _rows(training(experiment), SEG_METRICS, stage="segmentasyon", method=name,
+                      detail="tek model, ilk eğitim (T3: 100 epoch, erken durdurma)",
+                      source=f"aggregated_metrics.csv: {experiment}", literature=lit)
     ensemble = pd.read_csv(tables_root / "seg_ensemble" / "summary.csv")
     ensemble = ensemble[(ensemble["split"] == "test") & (ensemble["method"] == "ensemble")].iloc[0]
     ensemble_summary = pd.DataFrame([
