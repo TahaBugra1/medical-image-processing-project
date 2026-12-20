@@ -16,6 +16,7 @@ Bu not, makaledeki Deneysel Sonuçlar bölümünde hangi sayının hangi dosyada
 | `reports/figures/t7_confusion_matrix.png/.pdf` | ROI uzman maskesi ve tam otomatik hat, 5 foldun toplamı | Şekil |
 | `reports/figures/t7_t6_preprocessing.png/.pdf` | Ön işlem karşılaştırması (ham / CLAHE / SRAD+CLAHE) | Şekil |
 | `reports/figures/t7_device.png/.pdf` | Cihaz başına duyarlılık ve özgüllük | Şekil |
+| `reports/figures/t7_akis_semasi.png/.pdf` | Yöntemin akış şeması: veri, ön işlem, segmentasyon, iki hat (uçtan uca ve klasik), değerlendirme; notlanan 4 aşama numaralı | Yöntem bölümünün ilk şekli |
 
 Bütün sayılar resmi 5 test foldu üzerinden. Tablolardaki ana sayılar görüntü düzeyinde, fold ortalaması ± std.
 
