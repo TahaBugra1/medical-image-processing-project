@@ -60,3 +60,65 @@ def test_patient_scores_average_views_and_reject_conflicting_labels():
     assert result["score"].tolist() == pytest.approx([0.2, 0.8])
     with pytest.raises(ValueError, match="conflicting"):
         aggregate_patient_scores(frame.assign(label=[1, 0, 0]))
+
+
+def _two_folds():
+    import numpy as np
+
+    rng = np.random.default_rng(0)
+    rows = []
+    for fold, n in ((1, 4), (2, 8)):
+        labels = [1, 0] * (n // 2)
+        for i, label in enumerate(labels):
+            rows.append({"fold": fold, "label": label, "a": label + rng.normal(0, 0.8), "b": label + rng.normal(0, 1.2)})
+    return pd.DataFrame(rows)
+
+
+def test_delong_reports_variance():
+    result = delong_test([1, 1, 0, 0], [0.9, 0.4, 0.8, 0.1], [0.9, 0.4, 0.8, 0.5])
+    assert result.variance == pytest.approx(0.125)
+
+
+def test_stratified_delong_single_stratum_equals_delong():
+    from busbra.statistical_tests import stratified_delong
+
+    frame = _two_folds().query("fold == 2")
+    plain = delong_test(frame["label"], frame["a"], frame["b"])
+    result = stratified_delong(frame, "a", "b")
+    assert result.auc_difference == pytest.approx(plain.auc_difference)
+    assert result.p_value == pytest.approx(plain.p_value)
+    assert result.n_strata == 1
+
+
+def test_stratified_delong_equal_weights():
+    import numpy as np
+    from scipy.stats import norm
+
+    from busbra.statistical_tests import stratified_delong
+
+    frame = _two_folds()
+    parts = [delong_test(g["label"], g["a"], g["b"]) for _, g in frame.groupby("fold")]
+    d = (parts[0].auc_difference + parts[1].auc_difference) / 2
+    var = (parts[0].variance + parts[1].variance) / 4
+    result = stratified_delong(frame, "a", "b")
+    assert result.auc_difference == pytest.approx(d)
+    assert result.auc_a == pytest.approx((parts[0].auc_a + parts[1].auc_a) / 2)
+    assert result.p_value == pytest.approx(2 * norm.sf(abs(d) / np.sqrt(var)))
+    assert result.n_strata == 2
+
+
+def test_stratified_delong_rejects_degenerate_stratum():
+    from busbra.statistical_tests import stratified_delong
+
+    frame = _two_folds()
+    frame.loc[frame["fold"] == 1, "label"] = 1
+    with pytest.raises(ValueError):
+        stratified_delong(frame, "a", "b")
+
+
+def test_holm_matches_hand_values():
+    from busbra.statistical_tests import holm
+
+    adjusted = holm([0.01, 0.04, 0.03])
+    assert list(adjusted) == pytest.approx([0.03, 0.06, 0.06])
+    assert (holm([0.5, 0.6, 0.9]) <= 1).all()

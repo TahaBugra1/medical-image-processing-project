@@ -33,6 +33,7 @@ from busbra.data.transforms import build_transforms
 from busbra.experiment import OUTPUTS_DIR, _json_safe, create_run, save_run_results
 from busbra.models.segmentation import build_loss, build_segmentation_model, param_groups
 from busbra.paths import PROCESSED_DIR, data_root
+from busbra.preprocessing.cache import require_preprocessed
 from busbra.segmentation import evaluate_images
 
 
@@ -78,11 +79,13 @@ def _loader(
     train: bool,
     seed: int,
     device: str,
+    processed_root: Path,
 ) -> DataLoader:
     train_cfg = cfg["train"]
     workers = int(train_cfg.get("num_workers", 0))
     dataset = BUSBRADataset(
-        frame, root, transform=build_transforms(cfg, train=train, seed=seed), channels=3
+        frame, root, transform=build_transforms(cfg, train=train, seed=seed), channels=3,
+        preprocessing=cfg["data"].get("preprocessing") or "none", processed_root=processed_root,
     )
     return DataLoader(
         dataset,
@@ -152,13 +155,11 @@ def run_fold(
     device: str | None = None,
 ) -> Path:
     """Train on the training folds, select on validation Dice, evaluate the test fold once."""
-    preprocessing = cfg["data"].get("preprocessing") or "none"
-    if preprocessing != "none":
-        raise ValueError(f"data.preprocessing={preprocessing!r} is not wired into segmentation; use 'none'.")
     if (cfg.get("eval") or {}).get("tta_hflip", False):
         raise ValueError("eval.tta_hflip is not implemented; set it to false.")
     experiment = cfg["experiment"] + ("_trial" if trial else "")
     processed_root = Path(processed_root) if processed_root is not None else PROCESSED_DIR
+    require_preprocessed(cfg["data"].get("preprocessing") or "none", processed_root)
     mask_dir = processed_root / "pred_masks" / experiment / f"fold_{fold}"
     if not trial and mask_dir.exists():
         # Fail before hours of training, not at the final write.
@@ -178,8 +179,8 @@ def run_fold(
     split = make_fold_split(
         metadata, fold, val_fraction=float(cfg["data"].get("val_fraction", 0.15)), seed=seed
     )
-    train_loader = _loader(split.train, root, cfg, train=True, seed=seed, device=device)
-    val_loader = _loader(split.validation, root, cfg, train=False, seed=seed, device=device)
+    train_loader = _loader(split.train, root, cfg, train=True, seed=seed, device=device, processed_root=processed_root)
+    val_loader = _loader(split.validation, root, cfg, train=False, seed=seed, device=device, processed_root=processed_root)
     val_truths = _truths(split.validation, root)
 
     model = build_segmentation_model(cfg["model"]).to(device)
@@ -241,7 +242,7 @@ def run_fold(
         return run_dir
 
     model.load_state_dict(best_state)
-    test_loader = _loader(split.test, root, cfg, train=False, seed=seed, device=device)
+    test_loader = _loader(split.test, root, cfg, train=False, seed=seed, device=device, processed_root=processed_root)
     test_probs = _predict(model, test_loader, device, use_amp)
     rows, test_summary, masks = evaluate_images(
         test_probs, _truths(split.test, root), size, threshold, keep_largest, compute_hd95=True

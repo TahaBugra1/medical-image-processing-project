@@ -43,6 +43,17 @@ def provenance_path(method: str, root: Path | None = None) -> Path:
     return folder.with_name(f"{folder.name}.json")
 
 
+def require_preprocessed(method: str, root: Path | None = None) -> None:
+    """Fail before training if ``method`` is unknown or its cache folder is missing; ``"none"`` passes."""
+    if method == "none":
+        return
+    folder = preprocessed_dir(method, root)
+    if not folder.is_dir():
+        raise FileNotFoundError(
+            f"No preprocessed cache {folder}; run: python scripts/preprocess_images.py --method {method}"
+        )
+
+
 def read_preprocessed(method: str, image_id: str, root: Path | None = None) -> np.ndarray:
     """Cached filtered image as grayscale uint8 (H, W), same size as the raw image."""
     path = preprocessed_dir(method, root) / f"{image_id}.png"

@@ -1,0 +1,42 @@
+# T6 ön işlem ablasyonu, clahe kolu: cls_r50_roi.yaml ile yalnızca experiment ve data.preprocessing farklı.
+# Önce önbellek: python scripts/preprocess_images.py --method clahe
+# Komut: python -m busbra.train_cls --config configs/cls_r50_roi_clahe.yaml --fold N
+# Uzman ROI'siyle eğitim/test; aynı model tahmin maskesi ROI'siyle de test edilir (cls_r50_roi_clahe_predmask).
+experiment: cls_r50_roi_clahe
+task: classification        # segmentation | classification | multitask
+seed: 42
+data:
+  val_fraction: 0.15        # eğitim foldlarından hasta düzeyinde
+  image_size: 256
+  preprocessing: clahe               # S3 önbelleğinden (data/processed/preprocessed/)
+  input: roi                # full: tüm görüntü | roi: lezyon ROI'si (uzman maskesi + tahmin maskesi testi)
+roi:                        # yalnızca input: roi iken kullanılır
+  margin: 0.20              # kutu yükseklik/genişliğinin oranı, her kenara
+  train_jitter: 0.10        # eğitimde her kenarın payı U(margin - jitter, margin + jitter)
+  pred_masks: seg_deeplabv3plus_r34   # data/processed/pred_masks/<deney>/fold_<N>/ (T3 out-of-fold tahminleri)
+augment:                    # busbra.data.transforms.DEFAULT_AUGMENT; dikey flip yok (CLAUDE.md kural 6)
+  hflip_p: 0.5
+  affine_p: 0.5
+  scale: [0.9, 1.1]
+  rotate: [-10, 10]           # derece
+  translate: [-0.05, 0.05]    # görüntü boyutuna oran
+  brightness_contrast_p: 0.5
+  brightness: 0.2
+  contrast: 0.2
+  noise_p: 0.2
+  noise_std: [0.01, 0.04]     # GaussNoise std aralığı (0-1 ölçeğinde)
+model:
+  name: resnet50.tv_in1k    # timm adı; klasik torchvision ImageNet ağırlıkları
+  pretrained: true
+train:
+  epochs: 50
+  batch_size: 32
+  lr_backbone: 1.0e-4
+  lr_head: 1.0e-3
+  weight_decay: 1.0e-4
+  warmup_epochs: 3          # sonra cosine
+  early_stopping_patience: 10   # validation AUC
+  amp: true
+  num_workers: 4
+eval:
+  tta_hflip: false

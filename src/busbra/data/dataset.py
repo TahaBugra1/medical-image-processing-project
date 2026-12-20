@@ -11,7 +11,8 @@ import torch
 from torch.utils.data import Dataset
 
 from busbra.data.meta import read_image, read_mask
-from busbra.paths import data_root
+from busbra.paths import PROCESSED_DIR, data_root
+from busbra.preprocessing.cache import method_steps, read_preprocessed
 
 
 class BUSBRADataset(Dataset):
@@ -31,6 +32,8 @@ class BUSBRADataset(Dataset):
         transform: Callable[..., Mapping[str, Any]] | None = None,
         load_mask: bool = True,
         channels: int = 1,
+        preprocessing: str = "none",
+        processed_root: Path | None = None,
     ) -> None:
         required = {"ID", "patient_id", "label"}
         missing = required - set(metadata.columns)
@@ -44,12 +47,16 @@ class BUSBRADataset(Dataset):
             raise ValueError("Metadata contains duplicate image IDs.")
         if channels not in (1, 3):
             raise ValueError("channels must be 1 or 3.")
+        if preprocessing != "none":
+            method_steps(preprocessing)  # unknown filter names fail here, not mid-epoch
 
         self.metadata = metadata.reset_index(drop=True)
         self.root = Path(root) if root is not None else data_root()
         self.transform = transform
         self.load_mask = load_mask
         self.channels = channels
+        self.preprocessing = preprocessing
+        self.processed_root = Path(processed_root) if processed_root is not None else PROCESSED_DIR
 
     def __len__(self) -> int:
         return len(self.metadata)
@@ -57,7 +64,10 @@ class BUSBRADataset(Dataset):
     def __getitem__(self, index: int) -> dict[str, Any]:
         row = self.metadata.iloc[index]
         image_id = str(row["ID"])
-        image = read_image(self.root, image_id)
+        if self.preprocessing == "none":
+            image = read_image(self.root, image_id)
+        else:
+            image = read_preprocessed(self.preprocessing, image_id, self.processed_root)
         mask = self._read_mask(row) if self.load_mask else None
 
         if self.transform is not None:

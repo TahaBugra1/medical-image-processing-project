@@ -139,7 +139,7 @@ def test_run_fold_writes_metrics_only_after_masks(fake_busbra, tmp_path, monkeyp
 
 @pytest.mark.parametrize(
     ("section", "key", "value"),
-    [("data", "preprocessing", "clahe"), ("eval", "tta_hflip", True)],
+    [("eval", "tta_hflip", True)],
 )
 def test_run_fold_rejects_unwired_options(fake_busbra, tmp_path, section, key, value):
     # Options the code does not implement must fail loudly, not run silently as "none".
@@ -152,3 +152,56 @@ def test_run_fold_rejects_unwired_options(fake_busbra, tmp_path, section, key, v
             output_root=tmp_path / "out", processed_root=tmp_path / "proc", device="cpu",
         )
     assert not (tmp_path / "out").exists()
+
+
+def test_unknown_preprocessing_fails_before_run(fake_busbra, tmp_path):
+    root, metadata = fake_busbra
+    cfg = _cfg()
+    cfg["data"]["preprocessing"] = "gauss"
+    with pytest.raises(ValueError, match="Unknown"):
+        run_fold(
+            cfg, 2, root=root, metadata=metadata,
+            output_root=tmp_path / "out", processed_root=tmp_path / "proc", device="cpu",
+        )
+    assert not (tmp_path / "out").exists()
+
+
+def test_missing_cache_fails_before_run(fake_busbra, tmp_path):
+    root, metadata = fake_busbra
+    cfg = _cfg()
+    cfg["data"]["preprocessing"] = "clahe"
+    with pytest.raises(FileNotFoundError, match="preprocess_images.py"):
+        run_fold(
+            cfg, 2, root=root, metadata=metadata,
+            output_root=tmp_path / "out", processed_root=tmp_path / "proc", device="cpu",
+        )
+    assert not (tmp_path / "out").exists()
+
+
+def test_run_fold_reads_cache_for_all_splits(fake_busbra, tmp_path, write_cache, monkeypatch):
+    import busbra.data.dataset as dataset_module
+    from busbra.data.splits import make_fold_split
+
+    root, metadata = fake_busbra
+    proc = tmp_path / "proc"
+    write_cache(root, metadata, "clahe", proc)
+    calls = []
+    original = dataset_module.read_preprocessed
+
+    def spy(method, image_id, processed_root=None):
+        calls.append((method, image_id))
+        return original(method, image_id, processed_root)
+
+    monkeypatch.setattr(dataset_module, "read_preprocessed", spy)
+    cfg = _cfg()
+    cfg["data"]["preprocessing"] = "clahe"
+    run_fold(cfg, 2, root=root, metadata=metadata, output_root=tmp_path / "out", processed_root=proc, device="cpu")
+
+    split = make_fold_split(metadata, 2, val_fraction=0.15, seed=0)
+    seen = {image_id for method, image_id in calls}
+    assert {method for method, _ in calls} == {"clahe"}
+    assert set(split.validation["ID"]) <= seen
+    assert set(split.test["ID"]) <= seen
+    train_ids = set(split.train["ID"])
+    assert seen & train_ids
+    assert seen <= train_ids | set(split.validation["ID"]) | set(split.test["ID"])

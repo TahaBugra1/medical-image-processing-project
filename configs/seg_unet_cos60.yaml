@@ -1,0 +1,40 @@
+# Düzeltilmiş öğrenme hızı programı (PLAN karar günlüğü 2026-12-19): cosine 60 epoch'ta sıfıra iner, erken durdurma kapalı (patience = epochs), en iyi validation Dice checkpoint'i. Komut: python -m busbra.train --config configs/seg_unet_cos60.yaml --fold N
+experiment: seg_unet_r34_cos60
+task: segmentation          # segmentation | classification | multitask
+seed: 42
+data:
+  val_fraction: 0.15        # eğitim foldlarından hasta düzeyinde
+  image_size: 256
+  preprocessing: none       # şimdilik yalnızca none bağlı (T2 ön işleme sonra)
+augment:                    # busbra.data.transforms.DEFAULT_AUGMENT; dikey flip yok (CLAUDE.md kural 6)
+  hflip_p: 0.5
+  affine_p: 0.5
+  scale: [0.9, 1.1]
+  rotate: [-10, 10]           # derece
+  translate: [-0.05, 0.05]    # görüntü boyutuna oran
+  brightness_contrast_p: 0.5
+  brightness: 0.2
+  contrast: 0.2
+  noise_p: 0.2
+  noise_std: [0.01, 0.04]     # GaussNoise std aralığı (0-1 ölçeğinde)
+model:
+  arch: Unet
+  encoder: resnet34
+  encoder_weights: imagenet
+loss:
+  name: dice_bce
+train:
+  epochs: 60
+  batch_size: 16
+  lr_encoder: 1.0e-4
+  lr_decoder: 1.0e-3
+  weight_decay: 1.0e-4
+  scheduler: cosine
+  warmup_epochs: 3
+  early_stopping_patience: 60   # epochs ile aynı: erken durdurma yok
+  amp: true
+  num_workers: 4
+eval:
+  threshold: 0.5
+  keep_largest_component: true
+  tta_hflip: false

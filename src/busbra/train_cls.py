@@ -46,6 +46,7 @@ from busbra.models.classification import (
     positive_weight,
 )
 from busbra.paths import PROCESSED_DIR, data_root
+from busbra.preprocessing.cache import require_preprocessed
 from busbra.train import build_scheduler, reseed_transform
 
 INPUTS = ("full", "roi")
@@ -93,9 +94,6 @@ def _check_config(cfg: Mapping[str, Any]) -> None:
     if task != "classification":
         raise ValueError(f"task={task!r}: busbra.train_cls only runs task: classification.")
     data = cfg["data"]
-    preprocessing = data.get("preprocessing") or "none"
-    if preprocessing != "none":
-        raise ValueError(f"data.preprocessing={preprocessing!r} is not wired into classification; use 'none'.")
     if (cfg.get("eval") or {}).get("tta_hflip", False):
         raise ValueError("eval.tta_hflip is not implemented; set it to false.")
     if data.get("input") not in INPUTS:
@@ -219,6 +217,8 @@ def run_fold(
     main_source = EXPERT if roi else None  # None = whole image
     pred_source = PRED_PREFIX + cfg["roi"]["pred_masks"] if roi else None
     processed_root = Path(processed_root) if processed_root is not None else PROCESSED_DIR
+    preprocessing = cfg["data"].get("preprocessing") or "none"
+    require_preprocessed(preprocessing, processed_root)
     if not trial:
         # Fail before hours of training, not at the final write.
         for name in [experiment] + ([predmask_experiment] if roi else []):
@@ -247,12 +247,15 @@ def run_fold(
     def loader(frame: pd.DataFrame, source: str | None, *, train: bool = False) -> DataLoader:
         if source is None:
             transform = build_transforms(cfg, train=train, seed=seed)
-            dataset = BUSBRADataset(frame, root, transform=transform, load_mask=False, channels=3)
+            dataset = BUSBRADataset(
+                frame, root, transform=transform, load_mask=False, channels=3,
+                preprocessing=preprocessing, processed_root=processed_root,
+            )
         else:
             transform = build_roi_transforms(cfg, train=train, seed=seed)
             dataset = ROIDataset(
                 frame, root, transform=transform, channels=3,
-                mask_source=source, processed_root=processed_root,
+                mask_source=source, processed_root=processed_root, preprocessing=preprocessing,
             )
         return make_loader(
             dataset, batch_size=batch_size, shuffle=train, drop_last=train,
