@@ -16,6 +16,8 @@ Bu not, makaledeki Deneysel Sonuçlar bölümünde hangi sayının hangi dosyada
 | `reports/figures/t7_confusion_matrix.png/.pdf` | ROI uzman maskesi ve tam otomatik hat, 5 foldun toplamı | Şekil |
 | `reports/figures/t7_t6_preprocessing.png/.pdf` | Ön işlem karşılaştırması (ham / CLAHE / SRAD+CLAHE) | Şekil |
 | `reports/figures/t7_device.png/.pdf` | Cihaz başına duyarlılık ve özgüllük | Şekil |
+| `reports/figures/t7_akis_semasi.png/.pdf` | Yöntemin akış şeması: veri, ön işlem, segmentasyon, iki hat (uçtan uca ve klasik), değerlendirme; notlanan 4 aşama numaralı | Yöntem bölümünün ilk şekli |
+| `reports/figures/t7_hata_analizi.png/.pdf` | Hata analizi: en düşük Dice'lı 4 segmentasyon, tam otomatik hattın en emin kaçırdığı 4 malign ve en emin yanlış alarm verdiği 4 benign; uzman (mavi) ve tahmin (turuncu) konturları | Hata analizi paragrafının şekli |
 
 Bütün sayılar resmi 5 test foldu üzerinden. Tablolardaki ana sayılar görüntü düzeyinde, fold ortalaması ± std.
 
@@ -46,6 +48,10 @@ Bütün sayılar resmi 5 test foldu üzerinden. Tablolardaki ana sayılar görü
 **Cihaz analizi (zorunlu).** Tam otomatik hatta duyarlılık GE Logiq 5'te 0.840, GE Logiq 7'de 0.772, Toshiba'da 0.794, U-Systems'te 0.818. Wilson aralıkları örtüşüyor; "cihazlar arasında fark var" denmez. Segmentasyon Toshiba'da belirgin zayıf (Dice 0.845; görüntülerin %6.5'inde 0.5 altı; GE'lerde 0.899–0.921). U-Systems yalnızca 25 görüntü, aralıklar çok geniş; yorum yapılmaz. Wilson aralıkları görüntü düzeyinde, aynı hastanın görüntüleri bağımsız olmadığı için biraz dar; bu not tablonun altına yazılır. Cihaz bazında analiz özgün katkı olarak sunulmaz, [A16]'ya atıf yapılır.
 
 **Eşik.** Tüm görüntü modelinde validation'da seçilen eşik, sabit 0.5'e göre duyarlılığı artırdı (0.797 ↔ 0.766) ve özgüllüğü azalttı (0.825 ↔ 0.848); dengeli doğruluk neredeyse aynı (0.811 ↔ 0.807). Seçilen eşikler foldlar arasında çok değişken (0.002–0.972). Her foldun modeli ayrı ve skorları farklı ölçekte (ör. fold 4'te skorların çoğu 0'a çok yakın), bu yüzden eşik değerleri foldlar arasında doğrudan kıyaslanamaz. "Eşik kararsız" diye genelleme yapılmaz; yalnızca duyarlılık/özgüllük değişimi yazılır.
+
+**Hata analizi (şekil `t7_hata_analizi`).** Örnekler önceden sabit kuralla seçildi (en düşük Dice; eşikten en uzak skor, fold içi sıraya göre; hasta başına bir görüntü), elle seçilmedi.
+- Segmentasyon: 1.875 görüntünün 5'inde önerilen segmentasyonun Dice'ı 0; şekildeki 4 örneğin 3'ünde model lezyon yerine yakındaki başka bir yapıyı işaretlemiş, 1'inde neredeyse boş maske vermiş. Bu 5 görüntünün 3'ü GE Logiq 7, 1'i GE Logiq 5, 1'i Toshiba.
+- Sınıflandırma: tam otomatik hat 607 malignin 120'sini kaçırdı, 1.268 benignin 227'sine yanlış alarm verdi. Şekildeki en emin hatalarda DeepLabV3+ maskesi uzman maskesiyle neredeyse çakışıyor; yani bu hatalar maskeden değil, sınıflandırıcıdan. Görsel izlenim (ölçülmedi): kaçırılan malignler düzgün sınırlı ve oval, yanlış alarm verilen benignler düzensiz sınırlı. Bu cümle "görsel incelemede" diye yazılır, genelleme yapılmaz (4 + 4 örnek).
 
 ## 4. Söylenmeyecekler
 
