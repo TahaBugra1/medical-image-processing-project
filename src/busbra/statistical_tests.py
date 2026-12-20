@@ -17,6 +17,7 @@ class DeLongResult:
     auc_b: float
     auc_difference: float
     p_value: float
+    variance: float = float("nan")
 
 
 def _paired_arrays(
@@ -68,7 +69,55 @@ def delong_test(labels: ArrayLike, scores_a: ArrayLike, scores_b: ArrayLike) -> 
         p_value = 0.0
     else:
         p_value = float(2 * norm.sf(abs(difference) / np.sqrt(variance)))
-    return DeLongResult(auc_a, auc_b, difference, p_value)
+    return DeLongResult(auc_a, auc_b, difference, p_value, float(variance))
+
+
+@dataclass(frozen=True)
+class StratifiedDeLongResult:
+    auc_a: float
+    auc_b: float
+    auc_difference: float
+    p_value: float
+    n_strata: int
+
+
+def stratified_delong(
+    frame: pd.DataFrame, score_a: str, score_b: str, *, label: str = "label", stratum: str = "fold"
+) -> StratifiedDeLongResult:
+    """DeLong within each stratum (fold), combined with equal weights.
+
+    Each fold has its own model, so scores are not on one scale across folds and are
+    never ranked together. The tested quantity is the mean over folds of the per-fold
+    AUC difference: d = mean_k d_k, Var(d) = sum_k v_k / K**2.
+    """
+    parts = [delong_test(g[label], g[score_a], g[score_b]) for _, g in frame.groupby(stratum, sort=True)]
+    if not parts:
+        raise ValueError("No strata to compare.")
+    k = len(parts)
+    difference = float(np.mean([p.auc_difference for p in parts]))
+    variance = float(sum(p.variance for p in parts) / k**2)
+    if difference == 0:
+        p_value = 1.0
+    elif variance == 0:
+        p_value = 0.0
+    else:
+        p_value = float(2 * norm.sf(abs(difference) / np.sqrt(variance)))
+    return StratifiedDeLongResult(
+        float(np.mean([p.auc_a for p in parts])), float(np.mean([p.auc_b for p in parts])), difference, p_value, k
+    )
+
+
+def holm(p_values: Sequence[float]) -> np.ndarray:
+    """Holm step-down adjusted p-values, in the input order."""
+    p = np.asarray(p_values, dtype=float)
+    if p.ndim != 1 or not np.isfinite(p).all() or ((p < 0) | (p > 1)).any():
+        raise ValueError("p-values must be a one-dimensional sequence in [0, 1].")
+    m = len(p)
+    order = np.argsort(p, kind="stable")
+    stepped = np.maximum.accumulate((m - np.arange(m)) * p[order])
+    adjusted = np.empty(m)
+    adjusted[order] = np.minimum(stepped, 1.0)
+    return adjusted
 
 
 def mcnemar_test(labels: ArrayLike, predictions_a: ArrayLike, predictions_b: ArrayLike) -> float:
